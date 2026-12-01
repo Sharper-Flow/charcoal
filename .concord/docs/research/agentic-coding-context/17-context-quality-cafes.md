@@ -56,7 +56,7 @@ Negative-Constraint Fragility says what not to do without saying what to do inst
 
 ## Practice at each level
 
-**Practitioner:** The [article](https://doi.org/10.1145/3847288) recommends that an individual brief an agent as a senior engineer would brief a junior: state the goal, how to know it is solved, what is off limits and why, where the code lives if known, and when to return. The [task brief](01-task-briefs.md) supplies a practical starting point. The article cautions that elaborate templates and rigid formats “tend to lose their value as models improve.”
+**Practitioner:** The [article](https://doi.org/10.1145/3847288) recommends that an individual brief an agent as a senior engineer would brief a junior: state the goal, how to know it is solved, what is off limits and why, where the code lives if known, and when to return. The article cautions that elaborate templates and rigid formats “tend to lose their value as models improve.” **Judgment:** The [task brief](01-task-briefs.md) supplies a practical starting point.
 
 The article adds that teams should maintain shared context like code, agree where each kind belongs, and review it in proportion to reach: a root instruction file deserves more review than a two-person note. Keep personal context out of shared files. Organizations should give each shared source a team owner and review cadence. Good context makes autonomy reasonable; it does not grant authority. [Agent rules](09-agent-rules.md) distinguishes guidance from enforcement.
 
