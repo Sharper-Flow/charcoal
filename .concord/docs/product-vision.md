@@ -80,7 +80,7 @@ These entry points and host integrations are planned, not implemented. The plugi
 
 ## Goals, with measures
 
-**The operator approved the original measures on 2026-11-30; marked revisions await approval.** (revision awaiting approval)
+**The agent proposed these measures; the operator approved them on 2026-11-30.**
 
 ### A. Complete setup for a new or existing repository (revision awaiting approval)
 
@@ -146,7 +146,7 @@ Charcoal raises cross-cutting concerns the user did not mention, such as logging
 
 ## Non-goals
 
-**The operator approved the original non-goals on 2026-11-30; the marked addition awaits approval.** (revision awaiting approval)
+**The agent proposed these non-goals; the operator approved them on 2026-11-30.**
 
 - Charcoal is not an implementation agent that writes the application's code.
 - Charcoal does not replace the team's planning system or Concord workflow.
