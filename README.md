@@ -33,7 +33,7 @@ These external works shape Charcoal's direction; the research set holds the deta
 
 ## Product direction
 
-The [product vision](.concord/docs/product-vision.md) describes the intended audience, goals and measures. It is the approved direction, not a description of implemented features.
+The [product vision](.concord/docs/product-vision.md) describes the intended audience, goals and measures. Marked revisions await approval; the vision does not describe implemented features.
 
 ## Repository layout
 
