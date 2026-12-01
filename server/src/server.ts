@@ -3,7 +3,7 @@ import { z } from "zod";
 import { Refusal } from "./errors.js";
 import { defaultStateRoot, repositoryIdentity } from "./repository.js";
 import { Store } from "./store.js";
-import { operate, view } from "./engine.js";
+import { assertConfirmable, operate, view } from "./engine.js";
 
 export function createServer(options: { stateRoot?: string; now?: () => Date } = {}): McpServer {
   const server = new McpServer({ name: "charcoal", version: "0.1.0" });
@@ -56,5 +56,7 @@ export function createServer(options: { stateRoot?: string; now?: () => Date } =
   register("sear_enter_clarify", "enter_clarify", {});
   register("advance", "advance", { destination: str });
   register("revisit", "revisit", { destination: str, decisionIds: z.array(str) });
+  server.registerTool("check_confirmation", { description: "Report whether the subject may seek final confirmation.", inputSchema: z.object({ target, key }) },
+    ({ target, key }) => result(() => { const subject = store.resume(identity(target), key); assertConfirmable(subject); return view(subject); }));
   return server;
 }

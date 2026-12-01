@@ -157,7 +157,7 @@ describe("repository identity", () => {
 
 describe("subject tools", () => {
   it("registers the tools and creates both command phases", async () => {
-    expect((await client.listTools()).tools.map(t => t.name)).toEqual(expect.arrayContaining(["abandon", "cleanup", "create_subject", "rename", "resume", "start"]));
+    expect((await client.listTools()).tools.map(t => t.name).sort()).toEqual(["abandon", "advance", "agree", "answer_question", "check_confirmation", "cleanup", "create_subject", "record_concern", "record_design", "record_draft", "record_question", "record_requirement", "record_unknown", "rename", "resume", "revisit", "rework_record", "sear_enter_clarify", "start", "submit_candidate"]);
     const coal = await call("create_subject", { target: repo, name: "Build This 42!", command: "coal" });
     const sear = await call("create_subject", { target: repo, name: "Second", command: "sear" });
     expect(coal.result).toMatchObject({ key: "build-this-42", phase: "orient", version: expect.any(String) });

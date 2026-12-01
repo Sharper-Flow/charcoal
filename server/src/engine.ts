@@ -26,14 +26,7 @@ export function initialRecords(command: "coal" | "sear"): Records {
   };
 }
 function recordsFor(subject: Subject): Records {
-  const existing = subject.records as Partial<Records>;
-  const initial = initialRecords(subject.command);
-  const current = subject.phase as Phase;
-  if (!existing.visited) {
-    initial.visited = subject.command === "sear" ? ["extract"] : [];
-    for (const p of phases) if (rank(p) <= rank(current)) initial.visited.push(p);
-  }
-  return { ...initial, ...existing };
+  return subject.records as Records;
 }
 
 function fail(code: string, message: string): never { throw new Refusal(code, message); }
@@ -69,6 +62,16 @@ export function outstanding(subject: Subject): Record<string, unknown> {
 export function view(subject: Subject): Subject & { outstanding: Record<string, unknown>; settledDecisions: Item[] } {
   const r = recordsFor(subject);
   return { ...subject, records: r, outstanding: outstanding(subject), settledDecisions: r.decisions.filter(d => d.status === "settled" && !d.supersededBy) };
+}
+
+export function assertConfirmable(subject: Subject): void {
+  const r = recordsFor(subject);
+  if (subject.phase !== "challenge") fail("confirmation_phase", "Final confirmation is only allowed in challenge and confirm.");
+  if (allItems(r).some(x => x.needsRework)) fail("rework_required", "Affected records need rework.");
+  if (r.decisions.some(d => !d.supersededBy && d.material !== false && (d.status === "pending" || d.status === "revisiting"))) fail("decision_open", "Resolve open material decisions.");
+  if (r.requirements.some(x => x.critical === true && !text(x.check))) fail("check_required", "A critical requirement needs a check.");
+  if (r.unknowns.some(x => !text(x.impact))) fail("impact_required", "Name the impact of each unknown.");
+  if (r.concerns.some(c => c.disposition === "open" || !text(c.reason))) fail("concern_undisposed", "Every concern needs a disposition and reason.");
 }
 
 export function operate(subject: Subject, action: string, a: Record<string, any>): Subject {
@@ -130,7 +133,7 @@ export function operate(subject: Subject, action: string, a: Record<string, any>
       if (!text(a.reason)) fail("reason_required", "A reason is required.");
       if (!["proposed-applicable", "proposed-not-applicable", "applicable", "not-applicable"].includes(a.applicability)) fail("invalid_record", "A concern applicability is required.");
       if ((a.disposition === "not-applicable") !== (a.applicability === "not-applicable")) fail("invalid_record", "Disposition and applicability must agree.");
-      Object.assign(c, { disposition: a.disposition, applicability: a.applicability, reason: a.reason, needsRework: false });
+      Object.assign(c, { disposition: a.disposition, applicability: a.applicability, reason: a.reason, needsRework: false, phase });
       break;
     }
     case "requirement":
@@ -181,13 +184,14 @@ export function operate(subject: Subject, action: string, a: Record<string, any>
       break;
     }
     case "revisit": {
-      if (!r.visited.includes(a.destination) || rank(a.destination) >= rank(phase)) fail("invalid_transition", "Revisit requires an earlier visited phase.");
+      if (a.destination === "extract" || !r.visited.includes(a.destination) || rank(a.destination) >= rank(phase)) fail("invalid_transition", "Revisit requires an earlier visited phase.");
       for (const id of a.decisionIds) {
         const d = get(r, "decisions", id);
         if (d.status !== "settled" || d.supersededBy) fail("invalid_record", "Only a current settled decision can be revisited.");
         d.status = "revisiting";
+        d.needsRework = true;
       }
-      for (const x of allItems(r)) if (rank(x.phase) > rank(a.destination)) x.needsRework = true;
+      for (const x of allItems(r)) if (rank(x.phase) > rank(a.destination) && x.disposition !== "open") x.needsRework = true;
       subject.phase = a.destination;
       break;
     }

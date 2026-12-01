@@ -8,7 +8,15 @@ import path from "node:path";
 import { beforeEach, afterEach, expect, it } from "vitest";
 import { createServer } from "../src/server.js";
 
-let tmp: string, repo: string, version: string;
+let tmp: string, repo: string, version: string, repoBefore: string[];
+const snapshot = (dir: string): string[] => fs.readdirSync(dir, { recursive: true, withFileTypes: true })
+  .map(e => path.join(e.parentPath, e.name))
+  .map(p => `${path.relative(dir, p)}:${fs.statSync(p).isFile() ? createHash("sha256").update(fs.readFileSync(p)).digest("hex") : "dir"}`).sort();
+const storedSubject = (key = "subject"): string => {
+  const repos = fs.readdirSync(path.join(tmp, "state", "repos"));
+  expect(repos).toHaveLength(1);
+  return path.join(tmp, "state", "repos", repos[0], "subjects", `subject-${key}.json`);
+};
 let client: Client, server: ReturnType<typeof createServer>;
 const call = async (name: string, args: Record<string, unknown> = {}) => {
   const result = (await client.callTool({ name, arguments: { target: repo, key: "subject", expectedVersion: version, ...args } })).structuredContent as any;
@@ -26,12 +34,15 @@ beforeEach(async () => {
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), "charcoal-engine-"));
   repo = path.join(tmp, "repo"); fs.mkdirSync(repo);
   execFileSync("git", ["init", "-q", repo]);
+  repoBefore = snapshot(repo);
   server = createServer({ stateRoot: path.join(tmp, "state") });
   client = new Client({ name: "test", version: "1" });
   const [a, b] = InMemoryTransport.createLinkedPair(); await server.connect(a); await client.connect(b);
   version = (await call("create_subject", { name: "Subject", command: "coal" })).result.version;
 });
-afterEach(async () => { await client.close(); await server.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
+afterEach(async () => {
+  expect(snapshot(repo), "engine tools must not touch the target repository").toEqual(repoBefore);
+  await client.close(); await server.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
 
 it("seeds seven concerns and reports undisposed concerns", async () => {
   const r = (await call("resume")).result;
@@ -131,8 +142,96 @@ it("reworks downstream questions and decisions with recorded context", async () 
   expect((await call("advance", { destination: "clarify" })).reason).toBe("rework_required");
   await call("rework_record", { collection: "questions", id: r.records.questions[0].id, text: "Which now?" });
   await call("answer_question", { id: r.records.questions[0].id, answer: "B", revisitDecision: r.records.decisions[0].id, quotedWording: "B", settle: true });
-  for (const c of r.records.concerns) await call("rework_record", { collection: "concerns", id: c.id, text: "Rechecked" });
   expect((await call("advance", { destination: "clarify" })).result.phase).toBe("clarify");
+});
+it("flags dispositioned concerns, not open ones, on revisit", async () => {
+  await toClarify();
+  await call("record_concern", { id: "logging", applicability: "applicable", disposition: "decided", reason: "Structured logs" });
+  const r = (await call("revisit", { destination: "draft", decisionIds: [] })).result;
+  expect(r.records.concerns.filter((c: any) => c.needsRework).map((c: any) => c.id)).toEqual(["logging"]);
+  expect((await call("advance", { destination: "clarify" })).reason).toBe("rework_required");
+  await call("rework_record", { collection: "concerns", id: "logging", text: "Still decided" });
+  expect((await call("advance", { destination: "clarify" })).result.phase).toBe("clarify");
+});
+it("refuses to advance past a decision under revisit until it is answered", async () => {
+  await toClarify();
+  const r = (await call("record_question", { text: "Which?", answer: "A", quotedWording: "A", settle: true })).result;
+  const q = r.records.questions[0], d = r.settledDecisions[0];
+  await call("advance", { destination: "specify" });
+  await call("record_requirement", { text: "Works" });
+  await call("advance", { destination: "design" });
+  await call("revisit", { destination: "specify", decisionIds: [d.id] });
+  expect((await call("advance", { destination: "design" })).reason).toBe("rework_required");
+  await call("answer_question", { id: q.id, answer: "A", revisitDecision: d.id, quotedWording: "A again", settle: true });
+  expect((await call("advance", { destination: "design" })).result.phase).toBe("design");
+});
+it("refuses revisiting extraction, which would bypass rework", async () => {
+  await call("create_subject", { name: "Extracted", command: "sear" });
+  const key = "extracted";
+  await call("record_draft", { key, field: "problem", text: "Problem" });
+  await call("sear_enter_clarify", { key });
+  expect((await call("revisit", { key, destination: "extract", decisionIds: [] })).reason).toBe("invalid_transition");
+});
+it("refuses every record tool before its phase is visited", async () => {
+  expect((await call("record_draft", { field: "problem", text: "P" })).reason).toBe("wrong_phase");
+  expect((await call("record_question", { text: "Q?" })).reason).toBe("wrong_phase");
+  expect((await call("answer_question", { id: "x", answer: "A" })).reason).toBe("wrong_phase");
+  expect((await call("record_unknown", { text: "U" })).reason).toBe("wrong_phase");
+  expect((await call("record_design", { boundaries: "a", ownership: "b", constraints: "c", rationale: "d", qualityScenarios: "e" })).reason).toBe("wrong_phase");
+  expect((await call("submit_candidate", { question: "Q", choice: "A", rationale: "R", quotedWording: "A" })).reason).toBe("wrong_phase");
+  expect((await call("sear_enter_clarify")).reason).toBe("invalid_transition");
+  await call("create_subject", { name: "Extracted", command: "sear" });
+  expect((await call("record_question", { key: "extracted", text: "Q?" })).reason).toBe("wrong_phase");
+});
+it("refuses final confirmation until every completion condition and concern holds", async () => {
+  const check = async () => (await client.callTool({ name: "check_confirmation", arguments: { target: repo, key: "subject" } })).structuredContent as any;
+  await toClarify();
+  await call("record_question", { text: "Scope?", answer: "Small", quotedWording: "small" });
+  expect((await check()).reason).toBe("confirmation_phase");
+  const file = storedSubject();
+  const stored = JSON.parse(fs.readFileSync(file, "utf8"));
+  stored.phase = "challenge";
+  fs.writeFileSync(file, JSON.stringify(stored));
+  expect((await check()).reason).toBe("decision_open");
+  stored.records.decisions[0].material = false;
+  stored.records.requirements.push({ id: "r", phase: "specify", needsRework: false, text: "Works", critical: true, check: "" });
+  fs.writeFileSync(file, JSON.stringify(stored));
+  expect((await check()).reason).toBe("check_required");
+  stored.records.requirements[0].check = "It works";
+  stored.records.unknowns.push({ id: "u", phase: "specify", needsRework: false, text: "Load", impact: "" });
+  fs.writeFileSync(file, JSON.stringify(stored));
+  expect((await check()).reason).toBe("impact_required");
+  stored.records.unknowns[0].impact = "Sizing";
+  fs.writeFileSync(file, JSON.stringify(stored));
+  expect((await check()).reason).toBe("concern_undisposed");
+  for (const c of stored.records.concerns) Object.assign(c, { disposition: "declined", applicability: "applicable", reason: "Out of scope" });
+  stored.records.concerns[0].reason = "";
+  fs.writeFileSync(file, JSON.stringify(stored));
+  expect((await check()).reason).toBe("concern_undisposed");
+  stored.records.concerns[0].reason = "Out of scope";
+  stored.records.requirements[0].needsRework = true;
+  fs.writeFileSync(file, JSON.stringify(stored));
+  expect((await check()).reason).toBe("rework_required");
+  stored.records.requirements[0].needsRework = false;
+  fs.writeFileSync(file, JSON.stringify(stored));
+  expect((await check())).toMatchObject({ refused: false, result: { phase: "challenge" } });
+});
+it("reaches final confirmation through the tools alone", async () => {
+  await toClarify();
+  await call("record_question", { text: "Scope?", answer: "Small", quotedWording: "small", settle: true });
+  for (const id of ["logging", "error-handling", "security", "observability", "testing", "data-migration", "context-security"])
+    await call("record_concern", { id, applicability: "applicable", disposition: "decided", reason: "Handled" });
+  await call("advance", { destination: "specify" });
+  await call("record_requirement", { text: "Works", critical: true, check: "It works" });
+  await call("record_unknown", { text: "Load" });
+  await call("advance", { destination: "design" });
+  await call("record_design", { boundaries: "a", ownership: "b", constraints: "c", rationale: "d", qualityScenarios: "e" });
+  await call("advance", { destination: "challenge" });
+  const check = async () => (await client.callTool({ name: "check_confirmation", arguments: { target: repo, key: "subject" } })).structuredContent as any;
+  expect((await check()).reason).toBe("impact_required");
+  const unknown = (await call("resume")).result.records.unknowns[0];
+  await call("record_unknown", { id: unknown.id, text: "Load", impact: "Sizing" });
+  expect((await check()).refused).toBe(false);
 });
 it("requires reason for each concern disposition and reinstates concerns", async () => {
   expect((await call("record_concern", { id: "logging", applicability: "applicable", disposition: "declined" })).reason).toBe("reason_required");
@@ -149,9 +248,7 @@ it("requires requirements and checks before leaving specify", async () => {
 });
 it("refuses to leave specify when stored critical requirements lack checks", async () => {
   await toSpecify();
-  const id = fs.realpathSync(path.join(repo, ".git"));
-  const hash = createHash("sha256").update(id).digest("hex").slice(0, 16);
-  const file = path.join(tmp, "state", "repos", hash, "subjects", "subject-subject.json");
+  const file = storedSubject();
   const subject = JSON.parse(fs.readFileSync(file, "utf8"));
   subject.records.requirements.push({ id: "legacy", phase: "specify", needsRework: false, text: "Works", critical: true, check: "" });
   fs.writeFileSync(file, JSON.stringify(subject));
