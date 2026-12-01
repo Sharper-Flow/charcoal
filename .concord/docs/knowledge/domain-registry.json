@@ -1,0 +1,14 @@
+{
+  "schema_version": "1.0",
+  "product_key": "charcoal",
+  "root_domain_id": "product-root:charcoal",
+  "domains": [
+    {
+      "domain_id": "product-root:charcoal",
+      "name": "Charcoal",
+      "purpose": "Product-wide behavior.",
+      "status": "current",
+      "architecture_relations": []
+    }
+  ]
+}
