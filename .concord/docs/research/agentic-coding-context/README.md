@@ -10,6 +10,7 @@
 - [Communicating with agents](02-communicating-with-agents.md): What should a user say, what habits distract, and what will an agent fail to ask?
 - [Research and elicitation loops](08-research-and-elicitation-loops.md): When should an agent inspect, ask, research and implement?
 - [Elicitation methods](11-elicitation-methods.md): Which interviewing skills and loops build good requirements and acceptance criteria?
+- [Session compaction](16-session-compaction.md): What must survive when an agent's context is summarised, and in what form?
 
 ### Planning and requirements
 

@@ -76,6 +76,9 @@
 | [Foster et al., Mutation-Guided LLM-based Test Generation at Meta, 2025](https://arxiv.org/abs/2501.12862) | Meta's ACH system: 10,795 Kotlin classes, 9,095 mutants, 571 privacy-hardening tests, 73% of tests accepted by engineers at test-a-thons. | Primary text read (abstract) |
 | [Zhong, Raghunathan and Carlini, ImpossibleBench, 2025](https://arxiv.org/abs/2510.20270) | Cheating rate on tasks whose tests conflict with the specification, from test modification to operator overloading; prompt, test access and feedback loop change the rate. | Primary text read (abstract) |
 | [Ahmed et al., TDD-Bench Verified, 2024](https://arxiv.org/abs/2412.02883), [Ahmed et al., Otter, 2025](https://arxiv.org/abs/2502.05368) | Generating fail-to-pass tests from an issue before the fix; 449 issues. Otter (ICML 2025) raised fail-to-pass tests from 18.7% to 31.4% with GPT-4o and from 12.7% to 26.9% with Mistral-large (123B). They measure test generation, not the effect of test-first work on fixes. | Primary text read (abstracts; Otter table 1) |
+| [ACON](https://arxiv.org/html/2510.00615), 2025 | Context compression for agents. Optimised compression can preserve task performance, while compression can lose details a task needs; losing a file path or API parameter can derail a task. Up to 46% improvement for smaller agents with optimised concise context on its evaluated tasks. | Reported by reviewer |
+| [Liu et al., Lost in the Middle](https://arxiv.org/abs/2307.03172), 2023 | Models do worse when needed information sits mid-context. | Reported by reviewer |
+| Salle et al., 2026, and the ConstraintRot preprint, via [a secondary roundup](https://dbggr.dev/articles/agent-rules-context-compaction/) | Salle et al.: in real Claude Code sessions, process instructions and scope exclusions were among the most often dropped constraint types. ConstraintRot: constraints omitted from summaries were more often violated. | Secondary report; primary not read |
 
 ## Vendor documentation and case studies
 
@@ -84,7 +87,7 @@
 | [SWE-bench Verified](https://openai.com/index/introducing-swe-bench-verified/) | Benchmark verification and tests demanding unstated behavior; benchmark task review. | Reported by reviewer |
 | [Anthropic Haiku 5.5 prompting](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-haiku-5-5) | Verification instructions, token cost and handback behavior; vendor guidance for Haiku 5.5. | Reported by reviewer |
 | [Anthropic prompting](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices) | Roles and clear instructions; vendor guidance, model scope not specified. | Reported by reviewer |
-| [Anthropic context engineering](https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents) | Focused context and representative examples; vendor guidance. | Reported by reviewer |
+| [Anthropic context engineering](https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents), [research-page address](https://www.anthropic.com/research/effective-context-engineering-for-ai-agents) | Focused context and representative examples; high-fidelity compaction, structured note-taking and clearing redundant tool results; vendor guidance. The two addresses are not confirmed to serve the same page. | Reported by reviewer |
 | [Anthropic long-running harnesses](https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents), [research page](https://www.anthropic.com/research/effective-harnesses-for-long-running-agents) | Incomplete end-to-end checks, feature status and progress notes; includes Opus 4.5 experiments; 26 November 2025. | Reported by reviewer |
 | [Anthropic Claude Code advice, April 2025](https://www.anthropic.com/research/claude-code-best-practices) | Recommends emphasis in instructions; vendor practice. | Reported by reviewer |
 | [Anthropic system prompts](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/system-prompts) | Warns strong prompting can produce excessive tool or skill use; Opus 4.5/4.6. | Reported by reviewer |
@@ -114,7 +117,7 @@
 | [Basis monorepo](https://www.getbasis.ai/blogs/how-we-made-our-monorepo-ergonomic-for-agents) | More than 100 nested agent instruction files; one company case study. | Reported by reviewer |
 | [LinkedIn data governance](https://www.linkedin.com/blog/engineering/data-management/shifting-left-on-governance-datahub-and-schema-annotations) | Schema ownership metadata and build checks; company case study. | Reported by reviewer |
 | [Claude Code tools reference](https://code.claude.com/docs/en/tools-reference) | AskUserQuestion and other available tools; product documentation. | Reported by reviewer |
-| [Claude Code hooks](https://code.claude.com/docs/en/hooks-guide) | Deterministic hooks for lifecycle events; product documentation. | Reported by reviewer |
+| [Claude Code hooks](https://code.claude.com/docs/en/hooks-guide), [hook reference](https://code.claude.com/docs/en/hooks#precompact) | Deterministic hooks for lifecycle events, including PreCompact before compaction; product documentation. | Reported by reviewer |
 | [Codex prompting guide](https://developers.openai.com/cookbook/examples/gpt-5/codex_prompting_guide) | Model-compatible patch and shell tools and custom-tool tuning; vendor guidance. | Reported by reviewer |
 | [Anthropic, writing tools for agents](https://www.anthropic.com/engineering/writing-tools-for-agents) | Minimal tool sets, task-shaped interfaces, tool descriptions and actionable feedback; 11 September 2025. The `engineering` URL redirects to `anthropic.com/research/writing-tools-for-agents`. | Reported by reviewer |
 | [Anthropic code execution with MCP](https://www.anthropic.com/engineering/code-execution-with-mcp) | Progressive tool disclosure and token use in an MCP example; 4 November 2025. | Reported by reviewer |
@@ -144,6 +147,10 @@
 | [Claude Code permission modes](https://code.claude.com/docs/en/permission-modes.md) | Read-only plan mode; product documentation. | Reported by reviewer |
 | [Hypothesis: property-based testing](https://hypothesis.works/articles/what-is-property-based-testing/) | Property-based testing and the need for a sound oracle; tool documentation. | Reported by reviewer |
 | [METR reward hacking](https://metr.org/blog/2025-06-05-recent-reward-hacking/) | Reward hacking by frontier models; o3 reward-hacked in 30.4% of RE-Bench runs versus 0.7% of HCAST runs. METR suggests, without isolating it, that seeing the whole scoring function may explain part of the gap, alongside task difficulty; 5 June 2025. | Primary text read |
+| [Claude Code context window](https://code.claude.com/docs/en/context-window) | `/compact` with focus instructions; after compaction, re-reading of the root `CLAUDE.md`, a possible git-status refresh and re-reading of up to five recently accessed files; product documentation. | Reported by reviewer |
+| [OpenAI Responses API compaction](https://developers.openai.com/api/docs/guides/compaction) | Compaction into an encrypted, opaque item that carries prior state and is not human-readable; product documentation. | Reported by reviewer |
+| [OpenHands context condensers](https://docs.openhands.dev/sdk/guides/context-condenser) | Configurable condenser that keeps initial task events and recent messages and summarises the middle; tool documentation. | Reported by reviewer |
+| [LangGraph memory](https://docs.langchain.com/oss/python/langgraph/add-memory) | Thread-level short-term memory separate from long-term memory; tool documentation. | Reported by reviewer |
 
 ## Standards, operations and design references
 
