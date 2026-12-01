@@ -242,6 +242,81 @@ describe("subject tools", () => {
 });
 
 describe("store concurrency", () => {
+  it("retries a Windows removal conflict when a replacement lock appears", async () => {
+    const id = repositoryIdentity(repo);
+    const store = new Store(root, () => now, 1);
+    const created = await store.create(id, "One", "coal");
+    const lock = `${subjectFile(id, "one")}.lock`;
+    const owner = path.join(lock, `${process.pid}-00000000-0000-4000-8000-000000000000`);
+    fs.mkdirSync(lock);
+    const platform = Object.getOwnPropertyDescriptor(process, "platform")!;
+    const rmdir = fs.promises.rmdir;
+    const readdir = fs.promises.readdir;
+    const rename = fs.promises.rename;
+    let injected = false;
+    const publication = vi.spyOn(fs.promises, "rename").mockImplementation(async (from, to) => {
+      if (to === lock && fs.existsSync(lock)) throw Object.assign(new Error("lock exists"), { code: "EEXIST" });
+      return rename(from, to);
+    });
+    const removal = vi.spyOn(fs.promises, "rmdir").mockImplementation(async (file, options) => {
+      if (file === lock && !injected) {
+        injected = true;
+        fs.writeFileSync(owner, "");
+        throw Object.assign(new Error("injected removal conflict"), { code: "EPERM" });
+      }
+      return rmdir(file, options);
+    });
+    const listing = vi.spyOn(fs.promises, "readdir").mockImplementation(async (...args: Parameters<typeof readdir>) => {
+      const entries = await readdir(...args);
+      if (args[0] === lock && injected && fs.existsSync(owner)) {
+        fs.unlinkSync(owner);
+        fs.rmdirSync(lock);
+      }
+      return entries;
+    });
+    Object.defineProperty(process, "platform", { value: "win32" });
+    try {
+      await expect(store.mutate(id, "one", created.version, s => ({ ...s, name: "Updated" })))
+        .resolves.toMatchObject({ name: "Updated" });
+      expect(store.resume(id, "one").name).toBe("Updated");
+    } finally {
+      Object.defineProperty(process, "platform", platform);
+      listing.mockRestore();
+      removal.mockRestore();
+      publication.mockRestore();
+    }
+  });
+
+  it("propagates a Windows removal permission error for an empty lock", async () => {
+    const id = repositoryIdentity(repo);
+    const store = new Store(root, () => now, 1);
+    const created = await store.create(id, "One", "coal");
+    const lock = `${subjectFile(id, "one")}.lock`;
+    fs.mkdirSync(lock);
+    const platform = Object.getOwnPropertyDescriptor(process, "platform")!;
+    const rmdir = fs.promises.rmdir;
+    const rename = fs.promises.rename;
+    const denied = Object.assign(new Error("injected permission failure"), { code: "EPERM" });
+    const publication = vi.spyOn(fs.promises, "rename").mockImplementation(async (from, to) => {
+      if (to === lock && fs.existsSync(lock)) throw Object.assign(new Error("lock exists"), { code: "EEXIST" });
+      return rename(from, to);
+    });
+    const removal = vi.spyOn(fs.promises, "rmdir").mockImplementation(async (file, options) => {
+      if (file === lock) throw denied;
+      return rmdir(file, options);
+    });
+    Object.defineProperty(process, "platform", { value: "win32" });
+    try {
+      await expect(store.mutate(id, "one", created.version, s => ({ ...s, name: "Updated" })))
+        .rejects.toBe(denied);
+      expect(store.resume(id, "one").name).toBe("One");
+    } finally {
+      Object.defineProperty(process, "platform", platform);
+      removal.mockRestore();
+      publication.mockRestore();
+    }
+  });
+
   it("two recoverers cannot remove the replacement lock or both commit", async () => {
     const id = repositoryIdentity(repo);
     const a = new Store(root, () => now, 1);

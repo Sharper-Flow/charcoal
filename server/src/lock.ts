@@ -39,7 +39,18 @@ async function reap(lock: string, staleMs: number): Promise<void> {
   } catch (error) {
     if (!hasCode(error, "ENOENT")) throw error;
   }
-  await removeEmptyLock(lock);
+  try {
+    await removeEmptyLock(lock);
+  } catch (error) {
+    if (process.platform !== "win32" || !hasCode(error, "EPERM")) throw error;
+    try {
+      if ((await fs.readdir(lock)).length > 0) return;
+    } catch (listingError) {
+      if (hasCode(listingError, "ENOENT")) return;
+      throw listingError;
+    }
+    throw error;
+  }
 }
 
 export async function withSubjectLock<T>(file: string, staleMs: number, action: () => Promise<T>): Promise<T> {
