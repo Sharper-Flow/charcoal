@@ -21,7 +21,7 @@ Keep in-progress `/coal` and `/sear` state in a per-user store outside the targe
 
 ## Consequences
 
-Unconfirmed work does not follow a user across machines. `/sear` design work owns the choice of repository key, including path, remote or worktree, and target artifact layout; it must settle both before `/sear` writes.
+Unconfirmed work does not follow a user across machines. [Output layout and ownership](CHD-0008-output-layout.md) and [state identity and lifecycle](CHD-0009-state-identity.md) settle the target artifact layout and repository key.
 
 `/charcoal` design work owns where declined-item dispositions persist for the specification's plan and acceptance example 7. Persisting them in the repository requires operator approval of a change to `/charcoal`'s write limit.
 

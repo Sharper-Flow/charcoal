@@ -37,7 +37,7 @@ These external works shape Charcoal's direction; the research set holds the deta
 
 ## Product direction
 
-The [product vision](.concord/docs/product-vision.md) describes the intended audience, goals and measures. It is the approved direction, not a description of implemented features. The [command behaviour specification](.concord/law/specs/charcoal-commands.md) states what each command must do.
+The [product vision](.concord/docs/product-vision.md) describes the intended audience, goals and measures. It is the approved direction, not a description of implemented features. The [command behaviour specification](.concord/law/specs/charcoal-commands.md) states what each command must do. The [elicitation engine specification](.concord/law/specs/elicitation-engine.md) defines the shared `/coal` and `/sear` engine.
 
 ## Repository layout
 
