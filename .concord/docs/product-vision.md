@@ -1,10 +1,10 @@
 # Charcoal product vision
 
-The operator's vision for Charcoal. Quoted text is the operator's own words; the rest is text the operator approved, except revisions marked as awaiting approval. (revision awaiting approval)
+The operator's vision for Charcoal. Quoted text is the operator's own words; the rest is text the operator approved.
 
-**Status:** approved by the operator on 2026-11-30; marked revisions await operator approval. (revision awaiting approval)
+**Status:** approved by the operator on 2026-11-30, including the command behaviour revisions.
 
-This vision is guidance, not law. The [command behaviour specification](../law/specs/charcoal-commands.md) holds the commands' Product law. (revision awaiting approval) Vision changes require operator approval under [CD-0254](https://github.com/Sharper-Flow/concord/blob/main/.concord/law/decisions/CD-0254-product-vision-documents.md).
+This vision is guidance, not law. The [command behaviour specification](../law/specs/charcoal-commands.md) holds the commands' Product law. Vision changes require operator approval under [CD-0254](https://github.com/Sharper-Flow/concord/blob/main/.concord/law/decisions/CD-0254-product-vision-documents.md).
 
 ## Purpose
 
@@ -42,23 +42,23 @@ A strong planning agent works with the senior engineer; smaller or cheaper agent
 
 > "All the commands guide the agents through writing these things, but given a large change initiated by /charcoal, agent and user must decide how to handle. No need for specifics like using a branch, project/agent may already be set up with worktrees or sometihng"
 
-> "I want to change my answer, it does edit as well, but it first comes up with a full plan, and then allows the local system and agents to implement how they want" (revision awaiting approval)
+> "I want to change my answer, it does edit as well, but it first comes up with a full plan, and then allows the local system and agents to implement how they want"
 
-> "it may include writing files that set up the requirements or config etc" (revision awaiting approval)
+> "it may include writing files that set up the requirements or config etc"
 
-> "i guess i meant boilerplate, not config. scaffolding etc" (revision awaiting approval)
+> "i guess i meant boilerplate, not config. scaffolding etc"
 
-> "Documents but it can also suggest work that would improve structure etc" (revision awaiting approval)
+> "Documents but it can also suggest work that would improve structure etc"
 
-After the plan is accepted, `/charcoal` may write only document boilerplate and scaffolding; its plan may also recommend structural improvements. The local system and agents implement the remaining accepted items, including accepted structural improvements, however they choose. (revision awaiting approval)
+After the plan is accepted, `/charcoal` may write only document boilerplate and scaffolding; its plan may also recommend structural improvements. The local system and agents implement the remaining accepted items, including accepted structural improvements, however they choose.
 
 Charcoal prescribes no branch, worktree or other git mechanics.
 
-> "Coal ends at confirmed design and requirements/acceptance criteria etc defined. Implementation planning is left to user's own agents or tools." (revision awaiting approval)
+> "Coal ends at confirmed design and requirements/acceptance criteria etc defined. Implementation planning is left to user's own agents or tools."
 
-The purpose's aim to "fully spec and plan out an application" means a complete specification and design, not an implementation plan. (revision awaiting approval)
+The purpose's aim to "fully spec and plan out an application" means a complete specification and design, not an implementation plan.
 
-`/sear` uses the same engine as `/coal`, entered mid-conversation and scoped to the current subject. (revision awaiting approval)
+`/sear` uses the same engine as `/coal`, entered mid-conversation and scoped to the current subject.
 
 ### Who installs it
 
@@ -70,9 +70,9 @@ The operator described three entry points:
 
 > "/charcoal for a full look and review and job and setup of the entire repository, /coal for a complete workflow of going from user ideas to refined and optimized and ideal spec/docs/architecture/etc, or /sear for taking whatever the user is already in conversation with the agent about and figuring out what needs to be refined and specified and then go through that process."
 
-- `/charcoal` plans and sets up agent infrastructure for a new or existing repository. (revision awaiting approval)
-- `/coal` takes ideas to confirmed requirements, acceptance criteria and design. (revision awaiting approval)
-- `/sear` applies the same engine to the current conversational subject. (revision awaiting approval)
+- `/charcoal` plans and sets up agent infrastructure for a new or existing repository.
+- `/coal` takes ideas to confirmed requirements, acceptance criteria and design.
+- `/sear` applies the same engine to the current conversational subject.
 
 The operator named the initial hosts:
 
@@ -84,15 +84,15 @@ These entry points and host integrations are planned, not implemented. The plugi
 
 **The agent proposed these measures; the operator approved them on 2026-11-30.**
 
-### A. Complete setup for a new or existing repository (revision awaiting approval)
+### A. Complete setup for a new or existing repository
 
 `/charcoal` should make the applicable agent-facing setup explicit and checkable for the repository and its stack.
 
-**Measure:** The /charcoal setup plan lists every applicable setup item with a recommended change or the user's recorded reason for declining it. After the accepted items are implemented, a re-run finds every accepted item present. (revision awaiting approval)
+**Measure:** The /charcoal setup plan lists every applicable setup item with a recommended change or the user's recorded reason for declining it. After the accepted items are implemented, a re-run finds every accepted item present.
 
 ### B. Complete specification from ideas
 
-`/coal` should turn an idea into confirmed requirements and design an implementation team can evaluate. (revision awaiting approval)
+`/coal` should turn an idea into confirmed requirements and design an implementation team can evaluate.
 
 **Measure:** At handoff, no unresolved decision could materially change scope or behavior; critical requirements have observable acceptance checks; and remaining unknowns and their impact are named. The [elicitation research](research/agentic-coding-context/11-elicitation-methods.md) treats this as a sufficiency judgment, not proof against all omissions.
 
@@ -144,7 +144,7 @@ Charcoal raises cross-cutting concerns the user did not mention, such as logging
 
 ### K. Design before implementation
 
-**Measure:** `/coal` and `/sear` end at confirmed requirements, acceptance criteria and design, and produce no implementation plan. (revision awaiting approval)
+**Measure:** `/coal` and `/sear` end at confirmed requirements, acceptance criteria and design, and produce no implementation plan.
 
 ## Non-goals
 
@@ -157,4 +157,4 @@ Charcoal raises cross-cutting concerns the user did not mention, such as logging
 - Charcoal does not make hidden decisions for the user about product direction, security, spending or data.
 - Charcoal does not require Concord or any other private tooling.
 - Charcoal does not prescribe git mechanics such as branches or worktrees.
-- Charcoal does not write the application's implementation plans; users' own agents and tools plan implementation. (revision awaiting approval)
+- Charcoal does not write the application's implementation plans; users' own agents and tools plan implementation.
