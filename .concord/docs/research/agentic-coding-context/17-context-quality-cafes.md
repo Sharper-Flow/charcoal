@@ -28,9 +28,9 @@ These questions and failure descriptions come from [CAFE(S)](https://doi.org/10.
 | Efficiency | Can the agent focus on what matters? | Relevant signal is buried in noise; efficiency is not brevity for its own sake. |
 | Security | Should the agent have this context at all? | Untrusted content carries instructions, or context overshares secrets or personal data. |
 
-**Judgment:** Fidelity depends on verification: a source of truth, freshness checks, attribution and review. Actionability can be especially costly when incorrect progress looks convincing. In a [DX podcast](https://getdx.com/podcast/cafes-framework-improving-ai-agent-effectiveness/), a co-author distinguishes clarity fixed by rewording from actionability fixed by adding a goal or constraint.
+**Judgment:** Fidelity depends on verification: a source of truth, freshness checks, attribution and review. Actionability can be especially costly when incorrect progress looks convincing. **Practitioner:** In a [DX podcast](https://getdx.com/podcast/cafes-framework-improving-ai-agent-effectiveness/), a co-author distinguishes clarity fixed by rewording from actionability fixed by adding a goal or constraint.
 
-The article's independence test asks whether a property is not derivable from the others, can be acted on alone and names a failure the others miss. Timeliness and provenance belong under fidelity; cost belongs under efficiency. Accessibility is a prerequisite outside the framework's scope.
+**Practitioner:** The article's independence test asks whether a property is not derivable from the others, can be acted on alone and names a failure the others miss. Timeliness and provenance belong under fidelity; cost belongs under efficiency. Accessibility is a prerequisite outside the framework's scope.
 
 ## Location changes quality
 
@@ -56,9 +56,9 @@ Negative-Constraint Fragility says what not to do without saying what to do inst
 
 ## Practice at each level
 
-**Judgment:** The [article](https://doi.org/10.1145/3847288) recommends that an individual brief an agent as a senior engineer would brief a junior: state the goal, how to know it is solved, what is off limits and why, where the code lives if known, and when to return. The [task brief](01-task-briefs.md) supplies a practical starting point. The article cautions that elaborate templates and rigid formats “tend to lose their value as models improve.”
+**Practitioner:** The [article](https://doi.org/10.1145/3847288) recommends that an individual brief an agent as a senior engineer would brief a junior: state the goal, how to know it is solved, what is off limits and why, where the code lives if known, and when to return. The [task brief](01-task-briefs.md) supplies a practical starting point. The article cautions that elaborate templates and rigid formats “tend to lose their value as models improve.”
 
-Teams should maintain shared context like code, agree where each kind belongs, and review it in proportion to reach: a root instruction file deserves more review than a two-person note. Keep personal context out of shared files. Organizations should give each shared source a team owner and review cadence. Good context makes autonomy reasonable; it does not grant authority. [Agent rules](09-agent-rules.md) distinguishes guidance from enforcement.
+The article adds that teams should maintain shared context like code, agree where each kind belongs, and review it in proportion to reach: a root instruction file deserves more review than a two-person note. Keep personal context out of shared files. Organizations should give each shared source a team owner and review cadence. Good context makes autonomy reasonable; it does not grant authority. [Agent rules](09-agent-rules.md) distinguishes guidance from enforcement.
 
 ## Implications for Charcoal
 
