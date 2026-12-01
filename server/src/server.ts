@@ -8,7 +8,6 @@ export function createServer(options: { stateRoot?: string; now?: () => Date } =
   const server = new McpServer({ name: "charcoal", version: "0.1.0" });
   const store = new Store(options.stateRoot ?? defaultStateRoot(), options.now);
   const identity = (target: string) => repositoryIdentity(target, store.root);
-  // All tool results use structuredContent; refusals also set isError.
   const result = async (operation: () => unknown | Promise<unknown>) => {
     try {
       const value = await operation();
@@ -18,9 +17,9 @@ export function createServer(options: { stateRoot?: string; now?: () => Date } =
       return { isError: true, content: [{ type: "text" as const, text: error.message }], structuredContent: { refused: true, reason: error.reason, message: error.message, ...error.details } };
     }
   };
-  const target = z.string().min(1);
+  const target = z.string().default("").describe("Target repository directory (required).");
   const key = z.string();
-  const expectedVersion = z.number().int().nonnegative();
+  const expectedVersion = z.string().describe("Version returned by the last read or mutation.");
   server.registerTool("start", { description: "List open subjects for a repository.", inputSchema: z.object({ target }) },
     ({ target }) => result(() => ({ subjects: store.list(identity(target)).map(({ key, name, phase, updatedAt }) => ({ key, name, phase, updatedAt })) })));
   server.registerTool("create_subject", { description: "Create a subject after its name is agreed.", inputSchema: z.object({ target, name: z.string(), command: z.enum(["coal", "sear"]) }) },

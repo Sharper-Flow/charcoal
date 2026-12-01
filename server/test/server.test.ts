@@ -1,10 +1,11 @@
 import { Client } from "@modelcontextprotocol/client";
 import { InMemoryTransport } from "@modelcontextprotocol/server";
-import { execFileSync } from "node:child_process";
-import * as fs from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { repositoryIdentity, stateRoot } from "../src/repository.js";
 import { createServer } from "../src/server.js";
 import { Store } from "../src/store.js";
@@ -14,9 +15,18 @@ let repo: string;
 let root: string;
 let client: Client;
 let server: ReturnType<typeof createServer>;
+let now: Date;
 const git = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, stdio: "pipe", encoding: "utf8" });
 const call = async (name: string, args: Record<string, unknown>) =>
   (await client.callTool({ name, arguments: args })).structuredContent as any;
+const repoDir = (id: string) => path.join(root, "repos", createHash("sha256").update(id).digest("hex").slice(0, 16));
+const subjectFile = (id: string, key: string) => path.join(repoDir(id), "subjects", `subject-${key}.json`);
+
+function gate() {
+  let open!: () => void;
+  const wait = new Promise<void>(resolve => { open = resolve; });
+  return { wait, open };
+}
 
 beforeEach(async () => {
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), "charcoal-test-"));
@@ -25,7 +35,8 @@ beforeEach(async () => {
   fs.mkdirSync(repo);
   git(repo, "init");
   git(repo, "-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "--allow-empty", "-m", "init");
-  server = createServer({ stateRoot: root, now: () => new Date("2026-01-02T03:04:05.000Z") });
+  now = new Date("2026-01-02T03:04:05.000Z");
+  server = createServer({ stateRoot: root, now: () => now });
   client = new Client({ name: "test", version: "1" });
   const [a, b] = InMemoryTransport.createLinkedPair();
   await server.connect(a);
@@ -46,18 +57,44 @@ describe("state roots", () => {
     expect(stateRoot("darwin", {}, "/Users/a")).toBe("/Users/a/Library/Application Support/charcoal");
     expect(stateRoot("win32", { LOCALAPPDATA: "C:\\Users\\a\\AppData\\Local" }, "C:\\Users\\a")).toBe("C:\\Users\\a\\AppData\\Local\\charcoal");
     expect(() => stateRoot("win32", {}, "C:\\Users\\a")).toThrow("LOCALAPPDATA");
+    expect(() => stateRoot("win32", { LOCALAPPDATA: "relative" }, "C:\\Users\\a")).toThrow("LOCALAPPDATA");
   });
 });
 
 describe("repository identity", () => {
-  it("shares a worktree identity but not a clone, without a remote", () => {
+  it("shares state across worktrees but not clones, without a remote", async () => {
     const worktree = path.join(tmp, "worktree");
     const clone = path.join(tmp, "clone");
     git(repo, "worktree", "add", "-b", "second", worktree);
     git(tmp, "clone", repo, clone);
-    expect(repositoryIdentity(worktree)).toBe(repositoryIdentity(repo));
-    expect(repositoryIdentity(clone)).not.toBe(repositoryIdentity(repo));
     expect(git(repo, "remote").trim()).toBe("");
+    await call("create_subject", { target: repo, name: "Shared", command: "sear" });
+    expect((await call("start", { target: worktree })).result.subjects).toMatchObject([{ key: "shared" }]);
+    expect((await call("start", { target: clone })).result.subjects).toEqual([]);
+  });
+
+  it("stores the native canonical Git common directory as the repository identity", async () => {
+    const alias = path.join(tmp, "git-alias");
+    const common = path.join(repo, ".git");
+    const linked = path.join(tmp, "linked");
+    fs.symlinkSync(common, alias, process.platform === "win32" ? "junction" : "dir");
+    fs.mkdirSync(linked);
+    fs.writeFileSync(path.join(linked, ".git"), `gitdir: ${alias}\n`);
+    const reported = git(linked, "rev-parse", "--path-format=absolute", "--git-common-dir").trimEnd();
+    const identity = fs.realpathSync.native(reported);
+    expect(identity).toBe(fs.realpathSync.native(common));
+    await call("create_subject", { target: linked, name: "One", command: "sear" });
+    expect(JSON.parse(fs.readFileSync(path.join(repoDir(identity), "repo.json"), "utf8"))).toEqual({ schemaVersion: 1, identity });
+    expect(JSON.parse(fs.readFileSync(subjectFile(identity, "one"), "utf8"))).toMatchObject({ schemaVersion: 1, key: "one" });
+  });
+
+  it.skipIf(process.platform === "win32")("preserves spaces in Git directory and worktree paths", async () => {
+    const separate = path.join(tmp, "git data ");
+    const target = path.join(tmp, "other ");
+    fs.mkdirSync(target);
+    git(target, "init", "--separate-git-dir", separate);
+    expect((await call("start", { target })).result.subjects).toEqual([]);
+    expect(fs.existsSync(path.join(repoDir(fs.realpathSync.native(separate)), "repo.json"))).toBe(true);
   });
 
   it("refuses missing, file, non-repository, bare and Git directory targets", async () => {
@@ -66,7 +103,11 @@ describe("repository identity", () => {
     fs.writeFileSync(file, "");
     git(tmp, "init", "--bare", bare);
     for (const [target, reason] of [[path.join(tmp, "missing"), "invalid_target"], [file, "invalid_target"], [tmp, "not_repository"], [bare, "bare_repository"], [path.join(repo, ".git"), "inside_git_dir"]]) {
-      expect((await call("start", { target })).reason).toBe(reason);
+      expect(await call("start", { target })).toMatchObject({ refused: true, reason, message: expect.any(String) });
+    }
+    for (const args of [{}, { target: "" }]) {
+      const response = await client.callTool({ name: "start", arguments: args });
+      expect(response).toMatchObject({ isError: true, structuredContent: { refused: true, reason: "invalid_target", message: expect.any(String) } });
     }
   });
 
@@ -99,8 +140,10 @@ describe("repository identity", () => {
     }
   });
 
-  it("refuses state inside the target repository", async () => {
-    const embedded = createServer({ stateRoot: path.join(repo, "state") });
+  it.each(["worktree", "separate Git directory"])("refuses state inside the %s", async (location) => {
+    const common = path.join(tmp, "common");
+    if (location === "separate Git directory") git(repo, "init", "--separate-git-dir", common);
+    const embedded = createServer({ stateRoot: path.join(location === "worktree" ? repo : common, "state") });
     const c = new Client({ name: "test", version: "1" });
     const [a, b] = InMemoryTransport.createLinkedPair();
     await embedded.connect(a);
@@ -117,47 +160,61 @@ describe("subject tools", () => {
     expect((await client.listTools()).tools.map(t => t.name).sort()).toEqual(["abandon", "cleanup", "create_subject", "rename", "resume", "start"]);
     const coal = await call("create_subject", { target: repo, name: "Build This 42!", command: "coal" });
     const sear = await call("create_subject", { target: repo, name: "Second", command: "sear" });
-    expect(coal.result).toMatchObject({ key: "build-this-42", phase: "orient", version: 1 });
+    expect(coal.result).toMatchObject({ key: "build-this-42", phase: "orient", version: expect.any(String) });
     expect(sear.result.phase).toBe("extract");
+  });
+
+  it("stores keys that are reserved as Windows filenames", async () => {
+    const created = await call("create_subject", { target: repo, name: "CON", command: "sear" });
+    expect(created).toMatchObject({ refused: false, result: { key: "con" } });
+    expect(await call("resume", { target: repo, key: "con" })).toEqual(created);
   });
 
   it("refuses invalid names, collisions, invalid keys and missing subjects", async () => {
     expect((await call("create_subject", { target: repo, name: "☃", command: "sear" })).reason).toBe("invalid_name");
     await call("create_subject", { target: repo, name: "Hello World", command: "coal" });
     const collision = await call("create_subject", { target: repo, name: "Hello---World", command: "sear" });
-    expect(collision).toMatchObject({ refused: true, reason: "subject_collision", subject: { key: "hello-world" } });
+    expect(collision).toMatchObject({ refused: true, reason: "subject_collision", message: expect.stringMatching(/resume.*choose another name/i), subject: { key: "hello-world" } });
     expect((await call("resume", { target: repo, key: "../x" })).reason).toBe("invalid_key");
     expect((await call("resume", { target: repo, key: "missing" })).reason).toBe("subject_missing");
   });
 
   it("lists and resumes subjects, renames without changing the key and abandons", async () => {
-    await call("create_subject", { target: repo, name: "First", command: "coal" });
+    const created = await call("create_subject", { target: repo, name: "First", command: "coal" });
+    now = new Date("2026-01-02T04:00:00.000Z");
+    const renamed = await call("rename", { target: repo, key: "first", name: "Changed", expectedVersion: created.result.version });
+    expect(renamed.result).toMatchObject({ key: "first", name: "Changed" });
+    expect(renamed.result.version).not.toBe(created.result.version);
     const list = await call("start", { target: repo });
-    expect(list.result.subjects).toEqual([{ key: "first", name: "First", phase: "orient", updatedAt: "2026-01-02T03:04:05.000Z" }]);
-    const renamed = await call("rename", { target: repo, key: "first", name: "Changed", expectedVersion: 1 });
-    expect(renamed.result).toMatchObject({ key: "first", name: "Changed", version: 2 });
-    expect((await call("resume", { target: repo, key: "first" })).result).toMatchObject({ version: 2, phase: "orient", records: {} });
-    expect((await call("abandon", { target: repo, key: "first", expectedVersion: 2 })).refused).toBe(false);
-    expect((await call("abandon", { target: repo, key: "first", expectedVersion: 2 })).reason).toBe("subject_missing");
+    expect(list.result.subjects).toEqual([{ key: "first", name: "Changed", phase: "orient", updatedAt: "2026-01-02T04:00:00.000Z" }]);
+    expect((await call("resume", { target: repo, key: "first" })).result).toMatchObject({ version: renamed.result.version, phase: "orient", records: {} });
+    const abandon = { target: repo, key: "first", expectedVersion: renamed.result.version };
+    expect((await call("abandon", abandon)).refused).toBe(false);
+    expect((await call("abandon", abandon)).reason).toBe("subject_missing");
+    expect(git(repo, "status", "--porcelain")).toBe("");
+    expect(fs.readdirSync(path.dirname(subjectFile(repositoryIdentity(repo), "first")))).toEqual([]);
   });
 
-  it("refuses stale writes without changing the file", async () => {
-    await call("create_subject", { target: repo, name: "First", command: "coal" });
-    const dir = fs.readdirSync(path.join(root, "repos"))[0];
-    const file = path.join(root, "repos", dir, "subjects", "first.json");
+  it("refuses stale writes, including versions from an abandoned subject with the same key", async () => {
+    const first = await call("create_subject", { target: repo, name: "First", command: "coal" });
+    await call("abandon", { target: repo, key: "first", expectedVersion: first.result.version });
+    const recreated = await call("create_subject", { target: repo, name: "First", command: "sear" });
+    const file = subjectFile(repositoryIdentity(repo), "first");
     const before = fs.readFileSync(file, "utf8");
-    expect(await call("rename", { target: repo, key: "first", name: "Changed", expectedVersion: 0 })).toMatchObject({ reason: "stale_version", currentVersion: 1, phase: "orient" });
+    expect(await call("rename", { target: repo, key: "first", name: "Changed", expectedVersion: first.result.version }))
+      .toMatchObject({ refused: true, reason: "stale_version", currentVersion: recreated.result.version, phase: "extract" });
     expect(fs.readFileSync(file, "utf8")).toBe(before);
   });
 
-  it("restricts and corrects directory and file modes", async () => {
-    if (process.platform === "win32") return;
+  it.skipIf(process.platform === "win32")("restricts and corrects directory and file modes", async () => {
     await call("create_subject", { target: repo, name: "First", command: "coal" });
     const repos = path.join(root, "repos");
     const dir = path.join(repos, fs.readdirSync(repos)[0]);
     const subjects = path.join(dir, "subjects");
-    const file = path.join(subjects, "first.json");
+    const file = subjectFile(repositoryIdentity(repo), "first");
     const meta = path.join(dir, "repo.json");
+    for (const d of [root, repos, dir, subjects]) expect(fs.statSync(d).mode & 0o777).toBe(0o700);
+    for (const f of [file, meta]) expect(fs.statSync(f).mode & 0o777).toBe(0o600);
     for (const d of [root, repos, dir, subjects]) fs.chmodSync(d, 0o755);
     for (const f of [file, meta]) fs.chmodSync(f, 0o644);
     await call("resume", { target: repo, key: "first" });
@@ -172,21 +229,89 @@ describe("subject tools", () => {
     await call("create_subject", { target: repo, name: "Keep", command: "coal" });
     await call("create_subject", { target: other, name: "Remove", command: "sear" });
     const identity = repositoryIdentity(other);
+    const unfinished = path.join(root, "repos", "unfinished");
+    fs.mkdirSync(unfinished);
     fs.rmSync(other, { recursive: true });
     expect((await call("cleanup", { target: repo })).result.orphans).toEqual([identity]);
-    expect(fs.readdirSync(path.join(root, "repos"))).toHaveLength(2);
+    expect(fs.existsSync(repoDir(identity))).toBe(true);
     expect((await call("cleanup", { target: repo, confirm: true })).result.orphans).toEqual([identity]);
-    expect(fs.readdirSync(path.join(root, "repos"))).toHaveLength(1);
+    expect(fs.existsSync(repoDir(identity))).toBe(false);
+    expect(fs.existsSync(unfinished)).toBe(true);
     expect((await call("resume", { target: repo, key: "keep" })).refused).toBe(false);
   });
 });
 
 describe("store concurrency", () => {
+  it("two recoverers cannot remove the replacement lock or both commit", async () => {
+    const id = repositoryIdentity(repo);
+    const a = new Store(root, () => now, 1);
+    const b = new Store(root, () => now, 1);
+    const original = await a.create(id, "One", "coal");
+    const lock = `${subjectFile(id, "one")}.lock`;
+    const exited = spawnSync(process.execPath, ["-e", ""]);
+    expect(exited.status).toBe(0);
+    const stale = path.join(lock, `${exited.pid}-00000000-0000-4000-8000-000000000000`);
+    fs.mkdirSync(lock);
+    fs.writeFileSync(stale, "");
+    fs.utimesSync(stale, new Date(0), new Date(0));
+
+    const firstStaleRemoval = gate();
+    const allowFirstRemoval = gate();
+    const firstRemovalFinished = gate();
+    const replacementReleasing = gate();
+    const allowReplacementRelease = gate();
+    const unlink = fs.promises.unlink;
+    let staleAttempts = 0;
+    let replacement: string | undefined;
+    // Delay the first stale unlink until the second recoverer owns the replacement lock.
+    const interleave = vi.spyOn(fs.promises, "unlink").mockImplementation(async file => {
+      if (file === stale && ++staleAttempts === 1) {
+        firstStaleRemoval.open();
+        await allowFirstRemoval.wait;
+        try { await unlink(file); }
+        finally { firstRemovalFinished.open(); }
+        return;
+      }
+      if (typeof file === "string" && path.basename(file).startsWith(`${process.pid}-`)) {
+        replacement = file;
+        replacementReleasing.open();
+        await allowReplacementRelease.wait;
+      }
+      await unlink(file);
+    });
+    const pending = [a.mutate(id, "one", original.version, s => ({ ...s, name: "Delayed" }))];
+    try {
+      await Promise.race([
+        firstStaleRemoval.wait,
+        pending[0].then(() => { throw new Error("First recoverer committed before stale-owner removal."); }),
+      ]);
+      pending.push(b.mutate(id, "one", original.version, s => ({ ...s, name: "Winner" })));
+      await Promise.race([
+        replacementReleasing.wait,
+        pending[1].then(() => { throw new Error("Second recoverer committed without releasing its lock."); }),
+      ]);
+      allowFirstRemoval.open();
+      await firstRemovalFinished.wait;
+      expect(fs.readdirSync(lock)).toEqual([path.basename(replacement!)]);
+      allowReplacementRelease.open();
+      await expect(pending[1]).resolves.toMatchObject({ name: "Winner" });
+      await expect(pending[0]).rejects.toMatchObject({ reason: "stale_version" });
+      expect(a.resume(id, "one").name).toBe("Winner");
+      expect(fs.readdirSync(repoDir(id)).sort()).toEqual(["repo.json", "subjects"]);
+      expect(fs.readdirSync(path.dirname(lock))).toEqual([path.basename(subjectFile(id, "one"))]);
+    } finally {
+      allowFirstRemoval.open();
+      allowReplacementRelease.open();
+      await Promise.allSettled(pending);
+      interleave.mockRestore();
+    }
+  }, 8_000);
+
   it("allows exactly one of two stores to commit version N", async () => {
     const id = repositoryIdentity(repo);
     const a = new Store(root);
     const b = new Store(root);
-    await a.create(id, "One", "coal");
+    const created = await a.create(id, "One", "coal");
     const one = a.resume(id, "one");
     const two = b.resume(id, "one");
     const outcomes = await Promise.allSettled([
@@ -196,19 +321,8 @@ describe("store concurrency", () => {
     expect(outcomes.filter(o => o.status === "fulfilled")).toHaveLength(1);
     const rejected = outcomes.find(o => o.status === "rejected") as PromiseRejectedResult;
     expect(rejected.reason.reason).toBe("stale_version");
-    expect(a.resume(id, "one").version).toBe(2);
-  });
-
-  it("recovers a stale lock and leaves only state files", async () => {
-    const id = repositoryIdentity(repo);
-    const store = new Store(root, () => new Date(), 1);
-    await store.create(id, "One", "coal");
-    const dir = path.join(root, "repos", fs.readdirSync(path.join(root, "repos"))[0]);
-    const lock = path.join(dir, "subjects", "one.json.lock");
-    fs.writeFileSync(lock, JSON.stringify({}));
-    fs.utimesSync(lock, new Date(0), new Date(0));
-    await store.mutate(id, "one", 1, s => ({ ...s, name: "Updated" }));
-    expect(fs.readdirSync(dir).sort()).toEqual(["repo.json", "subjects"]);
-    expect(fs.readdirSync(path.join(dir, "subjects"))).toEqual(["one.json"]);
+    const winner = outcomes.find(o => o.status === "fulfilled") as PromiseFulfilledResult<Awaited<ReturnType<Store["mutate"]>>>;
+    expect(a.resume(id, "one")).toEqual(winner.value);
+    expect(winner.value?.version).not.toBe(created.version);
   });
 });

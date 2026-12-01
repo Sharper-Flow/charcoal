@@ -2,10 +2,11 @@ import { createHash, randomUUID } from "node:crypto";
 import * as fs from "node:fs";
 import path from "node:path";
 import { Refusal } from "./errors.js";
+import { withSubjectLock } from "./lock.js";
 
 export interface Subject {
   schemaVersion: 1;
-  version: number;
+  version: string;
   key: string;
   name: string;
   command: "coal" | "sear";
@@ -18,11 +19,12 @@ export interface Subject {
 export function subjectKey(name: string): string {
   const key = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
   if (!key) throw new Refusal("invalid_name", "Name must contain an ASCII letter or digit.");
+  if (key.length > 128) throw new Refusal("invalid_name", "Subject keys may not exceed 128 characters.");
   return key;
 }
 
 function keyValid(key: string): void {
-  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(key)) throw new Refusal("invalid_key", "Invalid subject key.");
+  if (key.length > 128 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(key)) throw new Refusal("invalid_key", "Invalid subject key.");
 }
 
 export class Store {
@@ -76,7 +78,7 @@ export class Store {
 
   private subjectFile(identity: string, key: string): string {
     keyValid(key);
-    return path.join(this.prepare(identity), "subjects", `${key}.json`);
+    return path.join(this.prepare(identity), "subjects", `subject-${key}.json`);
   }
 
   private readFile(file: string): Subject | undefined {
@@ -86,45 +88,6 @@ export class Store {
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
       throw error;
-    }
-  }
-
-  private async lock<T>(file: string, action: () => Promise<T>): Promise<T> {
-    const lock = `${file}.lock`;
-    const start = Date.now();
-    for (;;) {
-      let fd: number;
-      try {
-        fd = fs.openSync(lock, "wx", 0o600);
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
-        try {
-          const stat = fs.statSync(lock);
-          if (Date.now() - stat.mtimeMs > this.staleMs) {
-            let owner: { pid?: number } = {};
-            try { owner = JSON.parse(fs.readFileSync(lock, "utf8")) as { pid?: number }; }
-            catch (e) { if (!(e instanceof SyntaxError)) throw e; }
-            let alive = false;
-            if (owner.pid) {
-              try { process.kill(owner.pid, 0); alive = true; }
-              catch (e) { alive = (e as NodeJS.ErrnoException).code !== "ESRCH"; }
-            }
-            if (!alive && fs.statSync(lock).ino === stat.ino) fs.unlinkSync(lock);
-          }
-        } catch (e) {
-          if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
-        }
-        if (Date.now() - start > this.staleMs + 5_000) throw new Refusal("locked", "Subject is locked by another operation.");
-        await new Promise(resolve => setTimeout(resolve, 10));
-        continue;
-      }
-      try {
-        fs.writeFileSync(fd, JSON.stringify({ pid: process.pid }));
-        return await action();
-      } finally {
-        fs.closeSync(fd);
-        fs.unlinkSync(lock);
-      }
     }
   }
 
@@ -143,25 +106,25 @@ export class Store {
   async create(identity: string, name: string, command: "coal" | "sear"): Promise<Subject> {
     const key = subjectKey(name);
     const file = this.subjectFile(identity, key);
-    return this.lock(file, async () => {
+    return withSubjectLock(file, this.staleMs, async () => {
       const existing = this.readFile(file);
       if (existing) throw new Refusal("subject_collision", "Subject exists; resume it or choose another name.", { subject: existing });
       const timestamp = this.now().toISOString();
-      const subject: Subject = { schemaVersion: 1, version: 1, key, name, command, phase: command === "coal" ? "orient" : "extract", createdAt: timestamp, updatedAt: timestamp, records: {} };
+      const subject: Subject = { schemaVersion: 1, version: randomUUID(), key, name, command, phase: command === "coal" ? "orient" : "extract", createdAt: timestamp, updatedAt: timestamp, records: {} };
       await this.write(file, subject);
       return subject;
     });
   }
 
-  async mutate(identity: string, key: string, expectedVersion: number, update: (subject: Subject) => Subject | null): Promise<Subject | null> {
+  async mutate(identity: string, key: string, expectedVersion: string, update: (subject: Subject) => Subject | null): Promise<Subject | null> {
     const file = this.subjectFile(identity, key);
-    return this.lock(file, async () => {
+    return withSubjectLock(file, this.staleMs, async () => {
       const current = this.readFile(file);
       if (!current) throw new Refusal("subject_missing", "Subject does not exist.");
       if (current.version !== expectedVersion) throw new Refusal("stale_version", "Subject has changed.", { currentVersion: current.version, phase: current.phase });
       const changed = update(current);
       if (!changed) { fs.unlinkSync(file); return null; }
-      const next = { ...changed, key: current.key, version: current.version + 1, updatedAt: this.now().toISOString() };
+      const next = { ...changed, key: current.key, version: randomUUID(), updatedAt: this.now().toISOString() };
       await this.write(file, next);
       return next;
     });
@@ -175,16 +138,21 @@ export class Store {
     const orphans: string[] = [];
     for (const name of fs.readdirSync(repos)) {
       const dir = path.join(repos, name);
-      const meta = JSON.parse(fs.readFileSync(path.join(dir, "repo.json"), "utf8")) as { identity: string };
+      let meta: { identity: string };
+      try { meta = JSON.parse(fs.readFileSync(path.join(dir, "repo.json"), "utf8")) as { identity: string }; }
+      catch (error) {
+        if ((error as NodeJS.ErrnoException).code === "ENOENT") continue;
+        throw error;
+      }
       let missing = false;
-      try { fs.statSync(meta.identity); }
+      try { missing = !fs.statSync(meta.identity).isDirectory(); }
       catch (error) {
         if (["ENOENT", "ENOTDIR"].includes((error as NodeJS.ErrnoException).code ?? "")) missing = true;
         else throw error;
       }
       if (missing) {
         orphans.push(meta.identity);
-        if (confirm) fs.rmSync(dir, { recursive: true });
+        if (confirm) fs.rmSync(dir, { recursive: true, force: true });
       }
     }
     return orphans;
