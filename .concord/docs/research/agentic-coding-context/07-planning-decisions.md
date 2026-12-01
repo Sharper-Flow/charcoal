@@ -30,7 +30,7 @@ Frequency evidence is strongest for quality requirements. The remaining order is
 
 4. **Operational limits and stop conditions.** Name applicable cost ceilings, observability, rollout, rollback and kill criteria. **Vendor guidance:** [Spec Kit](https://github.com/github/spec-kit/blob/main/templates/commands/clarify.md) prompts for cost trade-offs, observability and completion signals. **Measured:** [MAST](https://arxiv.org/abs/2503.13657) identifies missed termination conditions and incomplete verification among multi-agent failures. Those agent failures do not measure the frequency of missing production rollout plans.
 
-5. **Accessibility, localization and abuse cases.** **Judgment:** Ask explicitly whether each applies and what constraints follow; do not assume that every task has the same requirements. The supplied evidence does not quantify their omission frequency.
+5. **Accessibility, localization and abuse cases.** **Judgment:** Ask explicitly whether each applies and what constraints follow; do not assume that every task has the same requirements. The cited evidence does not quantify their omission frequency.
 
 See [communicating with agents](02-communicating-with-agents.md) for additional items a senior engineer must state when an agent does not ask.
 
@@ -53,4 +53,4 @@ See [communicating with agents](02-communicating-with-agents.md) for additional 
 
 ## Gaps and uncertainty
 
-No cited study ranks product-owner decisions by frequency or assigns decision rights by job title. The ordering is judgment, using requirements and agent-failure studies as proxies; rework cost depends on context. A joint Ameller–Eckhardt paper could not be identified, so this review uses separate sources only. Vendor documentation changes over time. Supplied findings were reported by a reviewer, not independently rechecked here; see [sources](sources.md).
+No cited study ranks product-owner decisions by frequency or assigns decision rights by job title. The ordering is judgment, using requirements and agent-failure studies as proxies; rework cost depends on context. A joint Ameller–Eckhardt paper could not be identified, so this review uses separate sources only. Vendor documentation changes over time. The findings here are reviewer-reported and not rechecked against their sources; see [sources](sources.md).

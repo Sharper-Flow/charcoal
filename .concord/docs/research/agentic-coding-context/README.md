@@ -53,4 +53,4 @@
 
 ## Gaps and uncertainty
 
-This is a synthesis of supplied research, not a systematic review. The [source register](sources.md) distinguishes three primary texts checked directly from material reported by reviewers. It also records unavailable sources and client-specific uncertainties. None of the recommendations establishes a universal prompt length or model-independent performance gain.
+This is a synthesis of reviewer-gathered research, not a systematic review. The [source register](sources.md) marks which sources were checked against their primary text and which remain reviewer-reported. It also records unavailable sources and client-specific uncertainties. None of the recommendations establishes a universal prompt length or model-independent performance gain.

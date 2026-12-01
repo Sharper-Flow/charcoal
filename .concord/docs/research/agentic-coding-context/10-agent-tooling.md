@@ -6,7 +6,7 @@
 
 ### Elicitation
 
-Use a structured ask-user tool, then record the resulting requirements concisely. **Measured:** [Ambig-SWE](https://arxiv.org/abs/2502.13069) found that models often failed to detect underspecification; Qwen3 Coder reached 0.50 accuracy. Interaction recovered less for DeepSeek and Llama than for Claude Sonnet 4. Prompting helped some models, while others over- or under-interacted. A tool alone does not ensure an agent asks.
+Use a structured ask-user tool, then record the resulting requirements concisely. **Measured:** [Ambig-SWE](https://arxiv.org/abs/2502.13069) found that models often failed to detect underspecification; Qwen 3 Coder never asked under any prompt, leaving it at chance-level 0.50 accuracy. With interaction, Deepseek-v2 and Llama 3.1 70B recovered 59% and 54% of full-information performance against 89% for Claude Sonnet 4. Prompting helped some models, while others over- or under-interacted. A tool alone does not ensure an agent asks.
 
 **Judgment:** For consequential ambiguity, have the harness pause or require an explicit choice to proceed with an assumption. **Vendor guidance:** Claude Code documents [AskUserQuestion](https://code.claude.com/docs/en/tools-reference); its existence is not comparative evidence. See [research and elicitation loops](08-research-and-elicitation-loops.md) for asking rules and recording answers.
 
@@ -54,9 +54,11 @@ The following wiring is **Judgment**; observed behaviors are limited to the sour
 
 ## Design the tool surface
 
-**Vendor guidance:** [Anthropic](https://www.anthropic.com/engineering/writing-tools-for-agents) recommends a minimal viable set because overlapping tools make choices ambiguous. Use descriptive names, semantic identifiers, concise filtered or paginated output, and errors that explain recovery. **Measured:** [LongFuncEval](https://arxiv.org/abs/2505.10570) reports large selection-accuracy drops as the number of functions grows, especially for smaller models. No cited source establishes a numeric ceiling for coding tools.
+**Vendor guidance:** [Anthropic](https://www.anthropic.com/engineering/writing-tools-for-agents) recommends a minimal viable set because overlapping tools make choices ambiguous. Use descriptive names, semantic identifiers, concise filtered or paginated output, and errors that explain recovery. **Judgment:** Expose a few task-shaped commands rather than mirroring an entire API. **Measured:** [LongFuncEval](https://arxiv.org/abs/2505.10570) reports large selection-accuracy drops as the number of functions grows, especially for smaller models. No cited source establishes a numeric ceiling for coding tools.
 
-Defer rarely used definitions rather than loading every tool at once. **Vendor guidance:** In one [MCP code-execution example](https://www.anthropic.com/engineering/code-execution-with-mcp), Anthropic reports cutting tool-definition context from 150,000 to 2,000 tokens through code execution and progressive disclosure. That example does not establish a general performance gain. See [repository structure](05-repository-structure.md) for tool design, placement and MCP.
+Defer rarely used definitions rather than loading every tool at once. **Vendor guidance:** In one [MCP code-execution example](https://www.anthropic.com/engineering/code-execution-with-mcp), Anthropic reports cutting tool-definition context from 150,000 to 2,000 tokens through code execution and progressive disclosure. That example does not establish a general performance gain.
+
+For MCP tools, provide `outputSchema` where appropriate and report tool failures with `isError: true` and actionable feedback; see the [MCP tools specification](https://modelcontextprotocol.io/specification/2026-07-28/server/tools). Separate reads from writes as described in [OpenAI tool guidance](https://developers.openai.com/plugins/plan/tools). Validate input and sanitize output. Treat annotations as untrusted hints: the [MCP schema](https://github.com/modelcontextprotocol/specification/blob/main/schema/2026-07-28/schema.ts) defines pessimistic defaults, including `readOnlyHint: false` and `destructiveHint: true`. **Judgment:** add MCP when it provides a bounded capability a CLI does not, not as another mandatory layer. See [repository structure](05-repository-structure.md) for where tool entry points and MCP configuration live.
 
 ## Recommended minimum
 
@@ -64,4 +66,4 @@ Defer rarely used definitions rather than loading every tool at once. **Vendor g
 
 ## Gaps and uncertainty
 
-No cited primary study sweeps coding-agent tool-set size with model and harness held constant. Several sources are preprints or narrow experiments; vendor documentation describes intended behavior, not independent efficacy. The supplied findings were reported by a reviewer, not independently rechecked here; see [sources](sources.md). Evidence supports harness enforcement and careful tool design more strongly than a universal ranking of tools.
+No cited primary study sweeps coding-agent tool-set size with model and harness held constant. Several sources are preprints or narrow experiments; vendor documentation describes intended behavior, not independent efficacy. Except for Ambig-SWE, the findings here are reviewer-reported and not rechecked against their sources; see [sources](sources.md). Evidence supports harness enforcement and careful tool design more strongly than a universal ranking of tools.
