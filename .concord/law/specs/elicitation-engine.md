@@ -13,7 +13,7 @@
 
 ## Scope
 
-The engine serves `/coal` and `/sear` under the [command specification](charcoal-commands.md). Shared skills carry the conversational method. As [the engine decision](../decisions/CHD-0004-engine-form.md) requires, an MCP server holds session state, enforces phases and the confirmation gate, and writes confirmed outputs.
+The engine serves `/coal` and `/sear` under the [command specification](charcoal-commands.md). Shared skills carry the conversational method. As [the engine decision](../decisions/CHD-0004-engine-form.md) requires, an MCP server holds session state, enforces phases and the confirmation gate, and writes confirmed outputs. The model extracts and submits conversation content; the server never reads the conversation.
 
 **Agree** means the user accepts an extracted or answered decision. It becomes settled in the store and writes nothing to the repository. **Final confirmation** means the user confirms the subject's requirements and design. Only this act authorizes repository writes, through the server. Neither act authorizes an implementation plan.
 
@@ -33,7 +33,7 @@ Every session operation takes a target directory and resolves repository identit
 
 ## Phase machine
 
-The phases are orient, draft, clarify, specify, design shape, and challenge and confirm, in that order. `/coal` starts at orient. Advance one phase at a time after its required work is recorded: orientation examines the request, repository, contracts and examples; draft captures problem, users, goals, constraints, exclusions, assumptions and candidate checks; clarify resolves consequential decisions.
+The phases are orient, draft, clarify, specify, design shape, and challenge and confirm, in that order. `/coal` starts at orient. `/sear` starts with extraction, which fills draft, and then enters clarify; that entry is an allowed transition. Advance one phase at a time after its required work is recorded: orientation examines the request, repository, contracts and examples; draft captures problem, users, goals, constraints, exclusions, assumptions and candidate checks; clarify resolves consequential decisions.
 
 Specify expresses obligations and important behavior, edges and failures as observable examples. Design shape records boundaries, ownership, constraints, rationale and measurable quality scenarios. Challenge and confirm examines contradictions, assumptions, testability and scope before seeking final confirmation.
 
@@ -79,7 +79,7 @@ The server checks recorded state at its operation seam; a recorded assertion alo
 | --- | --- |
 | Example 1: investigate repository facts | Skill-only: the server cannot know whether the repository answers a question. |
 | Example 2: dependency-ordered questions | Skill-only: the server cannot reliably judge question dependence or what the user sees; it retains supplied dependencies. |
-| Example 3: no implementation plan | Check submitted outputs before writes; reply text remains skill-only because the server cannot block it. |
+| Example 3: no implementation plan | The write operation accepts only requirements, design and decision outputs at mapped paths and refuses any other output kind. Plan content inside those outputs and reply text remain skill-only. |
 | Example 4: present extracted decisions | Submit candidates as pending; agree or correct settles them. Presentation itself is skill-only. |
 | Example 9: resume without re-asking | Resume returns phase, open items and settled decisions; avoiding repeated questions is skill-only. |
 | Example 10 and concerns | Refuse confirmation for missing dispositions; raising an applicable untrusted-content concern remains a skill judgment. |

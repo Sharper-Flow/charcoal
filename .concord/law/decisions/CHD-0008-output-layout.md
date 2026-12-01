@@ -18,9 +18,9 @@
 
 ## Decision
 
-Detect locations independently for requirements, design and decisions. First inspect repository documentation or instructions that explicitly designate a location for that kind of document. If none does, check existing directories in this order: requirements: `docs/specs`, `specs`; design: `docs/design`, `docs/architecture`, `design`; decisions: `docs/adr`, `docs/decisions`, `doc/architecture/decisions`. Use the first existing directory for that kind. If explicit instructions conflict, refuse and identify the conflict rather than guess.
+Detect locations independently for requirements, design and decisions. First inspect repository documentation or instructions that explicitly designate a location for that kind of document. If none does, check existing directories in this order: requirements: `docs/specs`, `specs`; design: `docs/design`, `docs/architecture`, `design`; decisions: `docs/adr`, `docs/decisions`, `doc/architecture/decisions`. Use the first existing directory for that kind. If explicit instructions conflict, show the conflict and ask the user to choose rather than guess.
 
-Where no location exists, use `docs/specs/<subject>/requirements.md` and `docs/specs/<subject>/design.md`, and one Markdown file per decision under `docs/decisions/`. In detected requirements and design locations use the subject directory and those filenames; use one file per decision in the detected decision directory. Show the mapped paths before the first write.
+Where no location exists, use `docs/specs/<subject>/requirements.md` and `docs/specs/<subject>/design.md`, and one Markdown file per decision under `docs/decisions/`, named `<subject>-<decision>.md` with a kebab-case decision key. In detected requirements and design locations use the subject directory and those filenames; use the same decision file names in the detected decision directory. Show the mapped paths before the first write.
 
 Every file Charcoal writes carries a short HTML comment naming Charcoal and the subject key. Update only a file whose marker matches, after showing the change and receiving final confirmation. Refuse a mapped path containing an unmarked file or a different marker. Removing the marker makes the file the user's.
 
