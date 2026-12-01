@@ -34,6 +34,31 @@ function text(value: unknown): value is string { return typeof value === "string
 function item(phase: Phase, values: Record<string, unknown>): Item {
   return { id: randomUUID(), phase, needsRework: false, ...values };
 }
+function decisionKey(r: Records, question: unknown, supplied: unknown, previous?: Item, checkCollision = true): string {
+  if (supplied !== undefined && (typeof supplied !== "string" || supplied.length > 128 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(supplied))) {
+    fail("invalid_key", "Invalid decision key.");
+  }
+  const derived = String(question ?? "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40).replace(/-+$/, "") || "decision";
+  const key = previous?.decisionKey as string | undefined ?? supplied as string | undefined ?? derived;
+  if (previous?.decisionKey && supplied !== undefined && supplied !== previous.decisionKey) fail("decision_key_conflict", "A replacement must retain its decision key.");
+  const existing = r.decisions.find(d => d.status === "settled" && !d.supersededBy && d.id !== previous?.id && d.decisionKey === key);
+  if (checkCollision && existing) throw new Refusal("decision_key_collision", "Decision key is already in use.", { decision: existing });
+  return key;
+}
+export function ensureDecisionKeys(subject: Subject): void {
+  const r = recordsFor(subject);
+  for (const current of r.decisions.filter(d => d.status === "settled" && !d.supersededBy)) {
+    const key = decisionKey(r, current.question, current.decisionKey, current);
+    let decision: Item | undefined = current;
+    const seen = new Set<string>();
+    while (decision) {
+      if (seen.has(decision.id)) fail("invalid_record", "Decision chain contains a cycle.");
+      seen.add(decision.id);
+      decision.decisionKey = key;
+      decision = r.decisions.find(d => d.id === decision!.replaces);
+    }
+  }
+}
 function get(records: Records, collection: "decisions" | "questions" | "concerns" | "requirements" | "unknowns", id: unknown): Item {
   const found = records[collection].find(v => v.id === id);
   if (!found) fail("record_missing", "The requested record does not exist.");
@@ -88,7 +113,8 @@ export function operate(subject: Subject, action: string, a: Record<string, any>
     case "candidate": {
       if (phase !== "extract") fail("wrong_phase", "Candidates can only be submitted during extraction.");
       if (!text(a.quotedWording)) fail("wording_required", "Quoted wording is required.");
-      r.decisions.push(item("clarify", { question: a.question, choice: a.choice, rationale: a.rationale, quotedWording: a.quotedWording, status: "pending", material: a.material ?? true }));
+      if (a.decisionKey !== undefined) decisionKey(r, a.question, a.decisionKey, undefined, false);
+      r.decisions.push(item("clarify", { question: a.question, choice: a.choice, rationale: a.rationale, quotedWording: a.quotedWording, decisionKey: a.decisionKey, status: "pending", material: a.material ?? true }));
       break;
     }
     case "agree": {
@@ -101,8 +127,10 @@ export function operate(subject: Subject, action: string, a: Record<string, any>
       const wording = a.quotedWording ?? d.quotedWording;
       if (!text(wording)) fail("wording_required", "Quoted wording is required to settle a decision.");
       if (a.choice !== undefined && a.choice !== d.choice && !text(a.quotedWording)) fail("wording_required", "A corrected choice needs its quoted wording.");
+      const key = decisionKey(r, d.question, d.decisionKey, d);
+      d.decisionKey = key;
       if (a.choice !== undefined || a.rationale !== undefined) {
-        const replacement = item("clarify", { question: d.question, choice: a.choice ?? d.choice, rationale: a.rationale ?? d.rationale, quotedWording: wording, status: "settled", material: d.material, replaces: d.id });
+        const replacement = item("clarify", { question: d.question, choice: a.choice ?? d.choice, rationale: a.rationale ?? d.rationale, quotedWording: wording, decisionKey: key, status: "settled", material: d.material, replaces: d.id });
         d.supersededBy = replacement.id;
         d.status = "pending";
         r.decisions.push(replacement);
@@ -207,7 +235,8 @@ function answer(r: Records, q: Item, a: Record<string, any>): void {
   if (old?.status === "settled") fail("decision_conflict", "Revisit the agreed decision before changing its answer.");
   if (old?.status === "revisiting" && a.revisitDecision !== old.id) fail("decision_conflict", "Name the revisited decision.");
   if (a.settle && !text(a.quotedWording)) fail("wording_required", "Quoted wording is required to settle a decision.");
-  const d = item("clarify", { question: q.text, choice: a.answer, rationale: a.rationale ?? "", quotedWording: a.quotedWording ?? "", status: a.settle ? "settled" : "pending", material: a.material ?? true, ...(old ? { replaces: old.id } : {}) });
+  const key = decisionKey(r, q.text, a.decisionKey, old, a.settle === true);
+  const d = item("clarify", { question: q.text, choice: a.answer, rationale: a.rationale ?? "", quotedWording: a.quotedWording ?? "", decisionKey: key, status: a.settle ? "settled" : "pending", material: a.material ?? true, ...(old ? { replaces: old.id } : {}) });
   if (old) { if (old.status === "revisiting") old.status = "settled"; old.supersededBy = d.id; old.needsRework = false; }
   r.decisions.push(d);
   q.status = "answered";

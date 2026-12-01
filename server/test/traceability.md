@@ -6,14 +6,16 @@ The server checks recorded assertions, not their semantic truth. Every engine te
 | --- | --- |
 | Example 1: investigate repository facts | Skill-only. |
 | Example 2: dependency-ordered questions | `refuses unknown question dependencies`; ordering and presentation are skill-only. |
-| Example 3: no implementation plan | Pending output writing; plan content and replies are skill-only. |
+| Example 3: no implementation plan | `refuses arbitrary output kinds or supplied Markdown`; plan content and replies are skill-only. |
 | Example 4: present extracted decisions | `requires quoted candidate wording and keeps extracted draft material as draft`; presentation is skill-only. |
 | Example 9: resume without re-asking | `returns phase, open items and settled decisions on resume`; avoiding repetition is skill-only. |
 | Example 10 and concerns | `seeds seven concerns and reports undisposed concerns`; `refuses final confirmation until every completion condition and concern holds`. Applicability is skill-only. |
-| Decisions, not transcript; one home | `corrects rather than accepting the original answer and writes no repository files`; verified transfer pending output writing. Transcript and duplication judgments are skill-only. |
+| Decisions, not transcript; one home | `corrects rather than accepting the original answer and writes no repository files`; `writes the bound files, verifies them and removes recovery state without changing Git index or HEAD`. Transcript and duplication judgments are skill-only. |
 | CAFE(S) review | Skill-only. |
 | Revisits | `requires a revisit before a changed answer`; `rejects revisit forward until downstream requirements are reworked`; `refuses to advance past a decision under revisit until it is answered`; `flags dispositioned concerns, not open ones, on revisit`; `refuses revisiting extraction, which would bypass rework`; `starts coal at orient and refuses skipped phases`. |
-| Done conditions | `requires requirements and checks before leaving specify`; `refuses final confirmation until every completion condition and concern holds`; `reaches final confirmation through the tools alone`. User review of shown outputs is pending output proposal. |
+| Done conditions | `requires requirements and checks before leaving specify`; `refuses mismatched or stale confirmation and applies confirmation gates`; `uses defaults and renders every settled decision with one exact marker`. User review itself is skill-only. |
+| Output ownership and recovery | `refuses output owned by someone else`; `returns a unified diff for a marked file with changed content`; `retains confirmation after a write failure and resumes missing files without confirmation`; `refuses a changed file during recovery`. |
+| Output location | `detects directories in order independently by output kind`; `allows explicitly designated directories to override detection`; `refuses absolute, parent, Git and escaping symlink locations`. |
 
 | Engine refusal | Evidence |
 | --- | --- |
