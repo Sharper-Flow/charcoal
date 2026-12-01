@@ -48,7 +48,9 @@ A strong planning agent works with the senior engineer; smaller or cheaper agent
 
 > "i guess i meant boilerplate, not config. scaffolding etc" (revision awaiting approval)
 
-`/charcoal` sets up agent infrastructure for new and existing repositories; after a full plan is accepted, it may write boilerplate and scaffolding that set up requirements, while the local system and agents implement remaining accepted items however they choose. (revision awaiting approval)
+> "Documents but it can also suggest work that would improve structure etc" (revision awaiting approval)
+
+After the plan is accepted, `/charcoal` may write only document boilerplate and scaffolding; its plan may recommend structural improvements for the local system and agents to implement along with the remaining accepted items however they choose. (revision awaiting approval)
 
 Charcoal prescribes no branch, worktree or other git mechanics.
 
