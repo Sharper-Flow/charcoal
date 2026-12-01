@@ -3,6 +3,7 @@ import { z } from "zod";
 import { Refusal } from "./errors.js";
 import { defaultStateRoot, repositoryIdentity } from "./repository.js";
 import { Store } from "./store.js";
+import { operate, view } from "./engine.js";
 
 export function createServer(options: { stateRoot?: string; now?: () => Date } = {}): McpServer {
   const server = new McpServer({ name: "charcoal", version: "0.1.0" });
@@ -25,7 +26,7 @@ export function createServer(options: { stateRoot?: string; now?: () => Date } =
   server.registerTool("create_subject", { description: "Create a subject after its name is agreed.", inputSchema: z.object({ target, name: z.string(), command: z.enum(["coal", "sear"]) }) },
     ({ target, name, command }) => result(() => store.create(identity(target), name, command)));
   server.registerTool("resume", { description: "Resume a subject.", inputSchema: z.object({ target, key }) },
-    ({ target, key }) => result(() => store.resume(identity(target), key)));
+    ({ target, key }) => result(() => view(store.resume(identity(target), key))));
   server.registerTool("rename", { description: "Rename a subject without changing its key.", inputSchema: z.object({ target, key, name: z.string(), expectedVersion }) },
     ({ target, key, name, expectedVersion }) => result(() => store.mutate(identity(target), key, expectedVersion, s => {
       if (!name.trim()) throw new Refusal("invalid_name", "Name cannot be empty.");
@@ -35,5 +36,25 @@ export function createServer(options: { stateRoot?: string; now?: () => Date } =
     ({ target, key, expectedVersion }) => result(() => store.mutate(identity(target), key, expectedVersion, () => null)));
   server.registerTool("cleanup", { description: "List or remove entries for missing repositories.", inputSchema: z.object({ target, confirm: z.boolean().default(false) }) },
     ({ target, confirm }) => result(() => { identity(target); return { orphans: store.cleanup(confirm) }; }));
+  const base = { target, key, expectedVersion };
+  const register = (name: string, action: string, fields: z.ZodRawShape) => {
+    server.registerTool(name, { description: `Record or update ${name.replaceAll("_", " ")}.`, inputSchema: z.object({ ...base, ...fields }) },
+      args => result(async () => view((await store.mutate(identity(args.target as string), args.key as string, args.expectedVersion as string, subject => operate(subject, action, args)))!)));
+  };
+  const str = z.string();
+  register("record_draft", "draft", { field: str, text: str.optional(), gap: z.boolean().optional() });
+  register("submit_candidate", "candidate", { question: str, choice: str, rationale: str, quotedWording: str.optional(), material: z.boolean().optional() });
+  register("agree", "agree", { id: str, choice: str.optional(), rationale: str.optional(), quotedWording: str.optional() });
+  const answerFields = { answer: str.optional(), rationale: str.optional(), quotedWording: str.optional(), settle: z.boolean().optional(), material: z.boolean().optional(), revisitDecision: str.optional() };
+  register("record_question", "question", { text: str, dependsOn: z.array(str).optional(), ...answerFields });
+  register("answer_question", "answer", { id: str, ...answerFields });
+  register("record_concern", "concern", { id: str, applicability: str.optional(), disposition: str.optional(), reason: str.optional(), reinstate: z.boolean().optional() });
+  register("record_requirement", "requirement", { id: str.optional(), text: str, critical: z.boolean().optional(), check: str.optional() });
+  register("record_unknown", "unknown", { id: str.optional(), text: str, impact: str.optional() });
+  register("record_design", "design", { boundaries: str, ownership: str, constraints: str, rationale: str, qualityScenarios: str });
+  register("rework_record", "rework_record", { collection: str, id: str, text: str });
+  register("sear_enter_clarify", "enter_clarify", {});
+  register("advance", "advance", { destination: str });
+  register("revisit", "revisit", { destination: str, decisionIds: z.array(str) });
   return server;
 }

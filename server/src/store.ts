@@ -3,6 +3,7 @@ import * as fs from "node:fs";
 import path from "node:path";
 import { Refusal } from "./errors.js";
 import { withSubjectLock } from "./lock.js";
+import { initialRecords } from "./engine.js";
 
 export interface Subject {
   schemaVersion: 1;
@@ -110,7 +111,7 @@ export class Store {
       const existing = this.readFile(file);
       if (existing) throw new Refusal("subject_collision", "Subject exists; resume it or choose another name.", { subject: existing });
       const timestamp = this.now().toISOString();
-      const subject: Subject = { schemaVersion: 1, version: randomUUID(), key, name, command, phase: command === "coal" ? "orient" : "extract", createdAt: timestamp, updatedAt: timestamp, records: {} };
+      const subject: Subject = { schemaVersion: 1, version: randomUUID(), key, name, command, phase: command === "coal" ? "orient" : "extract", createdAt: timestamp, updatedAt: timestamp, records: initialRecords(command) };
       await this.write(file, subject);
       return subject;
     });

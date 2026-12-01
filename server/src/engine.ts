@@ -1,0 +1,212 @@
+import { randomUUID } from "node:crypto";
+import { Refusal } from "./errors.js";
+import type { Subject } from "./store.js";
+
+export const phases = ["orient", "draft", "clarify", "specify", "design", "challenge"] as const;
+export type Phase = typeof phases[number] | "extract";
+const fields = ["problem", "users", "goals", "constraints", "exclusions", "assumptions", "candidateChecks"] as const;
+const catalogue = ["logging", "error-handling", "security", "observability", "testing", "data-migration", "context-security"];
+type Item = { id: string; phase: Phase; needsRework: boolean; [key: string]: unknown };
+export interface Records extends Record<string, unknown> {
+  visited: Phase[];
+  draft: Record<string, Item>;
+  decisions: Item[];
+  questions: Item[];
+  concerns: Item[];
+  requirements: Item[];
+  unknowns: Item[];
+  design: Item | null;
+}
+
+export function initialRecords(command: "coal" | "sear"): Records {
+  return {
+    visited: [command === "coal" ? "orient" : "extract"],
+    draft: {}, decisions: [], questions: [], requirements: [], unknowns: [], design: null,
+    concerns: catalogue.map(id => ({ id, phase: "clarify", needsRework: false, applicability: "proposed-applicable", disposition: "open", reason: "" })),
+  };
+}
+function recordsFor(subject: Subject): Records {
+  const existing = subject.records as Partial<Records>;
+  const initial = initialRecords(subject.command);
+  const current = subject.phase as Phase;
+  if (!existing.visited) {
+    initial.visited = subject.command === "sear" ? ["extract"] : [];
+    for (const p of phases) if (rank(p) <= rank(current)) initial.visited.push(p);
+  }
+  return { ...initial, ...existing };
+}
+
+function fail(code: string, message: string): never { throw new Refusal(code, message); }
+function text(value: unknown): value is string { return typeof value === "string" && value.trim().length > 0; }
+function item(phase: Phase, values: Record<string, unknown>): Item {
+  return { id: randomUUID(), phase, needsRework: false, ...values };
+}
+function get(records: Records, collection: "decisions" | "questions" | "concerns" | "requirements" | "unknowns", id: unknown): Item {
+  const found = records[collection].find(v => v.id === id);
+  if (!found) fail("record_missing", "The requested record does not exist.");
+  return found;
+}
+function requirePhase(subject: Subject, records: Records, phase: Phase): void {
+  if (subject.phase !== phase && !records.visited.includes(phase)) fail("wrong_phase", `The ${phase} phase has not been visited.`);
+}
+function allItems(r: Records): Item[] {
+  return [...Object.values(r.draft), ...r.decisions, ...r.questions, ...r.concerns, ...r.requirements, ...r.unknowns, ...(r.design ? [r.design] : [])];
+}
+function rank(phase: Phase): number { return phase === "extract" ? -1 : phases.indexOf(phase as typeof phases[number]); }
+
+export function outstanding(subject: Subject): Record<string, unknown> {
+  const r = recordsFor(subject);
+  return {
+    draft: fields.filter(f => !r.draft[f] || (!text(r.draft[f].text) && r.draft[f].gap !== true)),
+    questions: r.questions.filter(q => q.status === "open"),
+    decisions: r.decisions.filter(d => !d.supersededBy && (d.status === "pending" || d.status === "revisiting")),
+    concerns: r.concerns.filter(c => c.disposition === "open"),
+    requirements: r.requirements.length === 0 ? ["requirement_required"] : r.requirements.filter(x => x.critical === true && !text(x.check)).map(x => x.id),
+    design: !r.design,
+    rework: allItems(r).filter(x => x.needsRework).map(x => x.id),
+  };
+}
+export function view(subject: Subject): Subject & { outstanding: Record<string, unknown>; settledDecisions: Item[] } {
+  const r = recordsFor(subject);
+  return { ...subject, records: r, outstanding: outstanding(subject), settledDecisions: r.decisions.filter(d => d.status === "settled" && !d.supersededBy) };
+}
+
+export function operate(subject: Subject, action: string, a: Record<string, any>): Subject {
+  const r = recordsFor(subject);
+  subject.records = r;
+  const phase = subject.phase as Phase;
+  switch (action) {
+    case "draft": {
+      if (phase !== "extract") requirePhase(subject, r, "draft");
+      if (!fields.includes(a.field)) fail("invalid_record", "Unknown draft field.");
+      r.draft[a.field] = { id: a.field, phase: "draft", needsRework: false, text: a.text ?? "", gap: a.gap === true };
+      break;
+    }
+    case "candidate": {
+      if (phase !== "extract") fail("wrong_phase", "Candidates can only be submitted during extraction.");
+      if (!text(a.quotedWording)) fail("wording_required", "Quoted wording is required.");
+      r.decisions.push(item("clarify", { question: a.question, choice: a.choice, rationale: a.rationale, quotedWording: a.quotedWording, status: "pending", material: a.material ?? true }));
+      break;
+    }
+    case "agree": {
+      let d = r.decisions.find(x => x.id === a.id && x.status === "pending" && !x.supersededBy);
+      if (!d) {
+        const q = r.questions.find(x => x.id === a.id && x.status === "answered");
+        d = r.decisions.find(x => x.id === q?.decisionId && x.status === "pending");
+      }
+      if (!d) fail("answer_missing", "A pending candidate or answer is required.");
+      const wording = a.quotedWording ?? d.quotedWording;
+      if (!text(wording)) fail("wording_required", "Quoted wording is required to settle a decision.");
+      if (a.choice !== undefined && a.choice !== d.choice && !text(a.quotedWording)) fail("wording_required", "A corrected choice needs its quoted wording.");
+      if (a.choice !== undefined || a.rationale !== undefined) {
+        const replacement = item("clarify", { question: d.question, choice: a.choice ?? d.choice, rationale: a.rationale ?? d.rationale, quotedWording: wording, status: "settled", material: d.material, replaces: d.id });
+        d.supersededBy = replacement.id;
+        d.status = "pending";
+        r.decisions.push(replacement);
+        for (const q of r.questions) if (q.decisionId === d.id) q.decisionId = replacement.id;
+      } else { d.status = "settled"; d.quotedWording = wording; d.needsRework = false; }
+      break;
+    }
+    case "question": {
+      requirePhase(subject, r, "clarify");
+      if (!text(a.text)) fail("invalid_record", "Question text is required.");
+      if (a.answer === undefined && r.decisions.some(d => d.question === a.text && d.status === "settled" && !d.supersededBy)) fail("decision_conflict", "The question already has an agreed decision.");
+      const dependencies = a.dependsOn ?? [];
+      if (dependencies.some((id: string) => !r.questions.some(q => q.id === id) && !r.decisions.some(d => d.id === id))) fail("unknown_dependency", "A dependency does not exist.");
+      const q = item("clarify", { text: a.text, dependsOn: dependencies, status: "open" });
+      r.questions.push(q);
+      if (a.answer !== undefined) answer(r, q, a);
+      break;
+    }
+    case "answer": {
+      requirePhase(subject, r, "clarify");
+      answer(r, get(r, "questions", a.id), a);
+      break;
+    }
+    case "concern": {
+      const c = get(r, "concerns", a.id);
+      if (a.reinstate) { c.disposition = "open"; c.reason = ""; c.needsRework = false; break; }
+      if (!["decided", "declined", "not-applicable"].includes(a.disposition)) fail("disposition_required", "A concern disposition is required.");
+      if (!text(a.reason)) fail("reason_required", "A reason is required.");
+      if (!["proposed-applicable", "proposed-not-applicable", "applicable", "not-applicable"].includes(a.applicability)) fail("invalid_record", "A concern applicability is required.");
+      if ((a.disposition === "not-applicable") !== (a.applicability === "not-applicable")) fail("invalid_record", "Disposition and applicability must agree.");
+      Object.assign(c, { disposition: a.disposition, applicability: a.applicability, reason: a.reason, needsRework: false });
+      break;
+    }
+    case "requirement":
+    case "unknown": {
+      requirePhase(subject, r, "specify");
+      if (!text(a.text)) fail("invalid_record", "Text is required.");
+      if (action === "requirement" && a.critical && !text(a.check)) fail("check_required", "A critical requirement needs a check.");
+      const collection = action === "requirement" ? "requirements" : "unknowns";
+      const data = action === "requirement" ? { text: a.text, critical: a.critical ?? false, check: a.check ?? "" } : { text: a.text, impact: a.impact ?? "" };
+      if (a.id) Object.assign(get(r, collection, a.id), data, { needsRework: false });
+      else r[collection].push(item("specify", data));
+      break;
+    }
+    case "design": {
+      requirePhase(subject, r, "design");
+      if (!["boundaries", "ownership", "constraints", "rationale", "qualityScenarios"].every(f => text(a[f]))) fail("invalid_record", "Every design field is required.");
+      r.design = { id: r.design?.id ?? randomUUID(), phase: "design", needsRework: false, boundaries: a.boundaries, ownership: a.ownership, constraints: a.constraints, rationale: a.rationale, qualityScenarios: a.qualityScenarios };
+      break;
+    }
+    case "rework_record": {
+      if (!text(a.text)) fail("invalid_record", "Reworked text is required.");
+      if (!["questions", "decisions", "concerns"].includes(a.collection)) fail("invalid_record", "This record must be reworked with its own operation.");
+      const x = get(r, a.collection, a.id);
+      if (!x.needsRework || x.status === "revisiting") fail("invalid_record", "The record is not eligible for this rework.");
+      const field = "reworkContext";
+      if (x[field] === a.text) fail("invalid_record", "Rework must change the record.");
+      x[field] = a.text;
+      x.needsRework = false;
+      break;
+    }
+    case "enter_clarify": {
+      if (phase !== "extract" || Object.keys(r.draft).length === 0 || !Object.values(r.draft).some(d => text(d.text) || d.gap === true)) fail("invalid_transition", "Extraction needs draft material or a gap.");
+      subject.phase = "clarify";
+      for (const p of ["orient", "draft", "clarify"] as Phase[]) if (!r.visited.includes(p)) r.visited.push(p);
+      break;
+    }
+    case "advance": {
+      const idx = rank(phase);
+      if (idx < 0 || idx >= phases.length - 1 || a.destination !== phases[idx + 1]) fail("invalid_transition", "Advance must move exactly one phase.");
+      const o = outstanding(subject);
+      if ((o.rework as string[]).length) fail("rework_required", "Affected records need rework.");
+      if (phase === "draft" && (o.draft as string[]).length) fail("draft_incomplete", "Complete or mark each draft field as a gap.");
+      if (phase === "clarify" && ((o.questions as Item[]).length || (o.decisions as Item[]).length)) fail("clarify_incomplete", "Resolve open questions and decisions.");
+      if (phase === "specify" && (o.requirements as string[]).length) fail("specify_incomplete", "A requirement and checks for critical requirements are required.");
+      if (phase === "design" && o.design) fail("design_incomplete", "A design record is required.");
+      subject.phase = a.destination;
+      if (!r.visited.includes(a.destination)) r.visited.push(a.destination);
+      break;
+    }
+    case "revisit": {
+      if (!r.visited.includes(a.destination) || rank(a.destination) >= rank(phase)) fail("invalid_transition", "Revisit requires an earlier visited phase.");
+      for (const id of a.decisionIds) {
+        const d = get(r, "decisions", id);
+        if (d.status !== "settled" || d.supersededBy) fail("invalid_record", "Only a current settled decision can be revisited.");
+        d.status = "revisiting";
+      }
+      for (const x of allItems(r)) if (rank(x.phase) > rank(a.destination)) x.needsRework = true;
+      subject.phase = a.destination;
+      break;
+    }
+    default: fail("invalid_record", "Unknown engine operation.");
+  }
+  return subject;
+}
+
+function answer(r: Records, q: Item, a: Record<string, any>): void {
+  if (!text(a.answer)) fail("answer_missing", "Answer text is required.");
+  const old = q.decisionId ? get(r, "decisions", q.decisionId) :
+    r.decisions.find(d => d.question === q.text && !d.supersededBy && (d.status === "settled" || d.status === "revisiting"));
+  if (old?.status === "settled") fail("decision_conflict", "Revisit the agreed decision before changing its answer.");
+  if (old?.status === "revisiting" && a.revisitDecision !== old.id) fail("decision_conflict", "Name the revisited decision.");
+  if (a.settle && !text(a.quotedWording)) fail("wording_required", "Quoted wording is required to settle a decision.");
+  const d = item("clarify", { question: q.text, choice: a.answer, rationale: a.rationale ?? "", quotedWording: a.quotedWording ?? "", status: a.settle ? "settled" : "pending", material: a.material ?? true, ...(old ? { replaces: old.id } : {}) });
+  if (old) { if (old.status === "revisiting") old.status = "settled"; old.supersededBy = d.id; old.needsRework = false; }
+  r.decisions.push(d);
+  q.status = "answered";
+  q.decisionId = d.id;
+  q.needsRework = false;
+}

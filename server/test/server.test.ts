@@ -157,7 +157,7 @@ describe("repository identity", () => {
 
 describe("subject tools", () => {
   it("registers the tools and creates both command phases", async () => {
-    expect((await client.listTools()).tools.map(t => t.name).sort()).toEqual(["abandon", "cleanup", "create_subject", "rename", "resume", "start"]);
+    expect((await client.listTools()).tools.map(t => t.name)).toEqual(expect.arrayContaining(["abandon", "cleanup", "create_subject", "rename", "resume", "start"]));
     const coal = await call("create_subject", { target: repo, name: "Build This 42!", command: "coal" });
     const sear = await call("create_subject", { target: repo, name: "Second", command: "sear" });
     expect(coal.result).toMatchObject({ key: "build-this-42", phase: "orient", version: expect.any(String) });
@@ -167,7 +167,7 @@ describe("subject tools", () => {
   it("stores keys that are reserved as Windows filenames", async () => {
     const created = await call("create_subject", { target: repo, name: "CON", command: "sear" });
     expect(created).toMatchObject({ refused: false, result: { key: "con" } });
-    expect(await call("resume", { target: repo, key: "con" })).toEqual(created);
+    expect((await call("resume", { target: repo, key: "con" })).result).toMatchObject(created.result);
   });
 
   it("refuses invalid names, collisions, invalid keys and missing subjects", async () => {
@@ -187,7 +187,7 @@ describe("subject tools", () => {
     expect(renamed.result.version).not.toBe(created.result.version);
     const list = await call("start", { target: repo });
     expect(list.result.subjects).toEqual([{ key: "first", name: "Changed", phase: "orient", updatedAt: "2026-01-02T04:00:00.000Z" }]);
-    expect((await call("resume", { target: repo, key: "first" })).result).toMatchObject({ version: renamed.result.version, phase: "orient", records: {} });
+    expect((await call("resume", { target: repo, key: "first" })).result).toMatchObject({ version: renamed.result.version, phase: "orient", records: { concerns: expect.any(Array) } });
     const abandon = { target: repo, key: "first", expectedVersion: renamed.result.version };
     expect((await call("abandon", abandon)).refused).toBe(false);
     expect((await call("abandon", abandon)).reason).toBe("subject_missing");
