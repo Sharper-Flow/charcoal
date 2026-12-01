@@ -4,17 +4,17 @@
 
 ## Intent becomes context
 
-**Judgment:** [Houck, Kanat-Alexander, Kalliamvakou, Storey and Forsgren](https://doi.org/10.1145/3847288), ACM Queue 24(5), 24 September 2026, argue that the same model can perform differently depending on its context. Their pipeline is **Intent → Context → Harness → Model**. Model and harness design have established disciplines; translating intent into context has received less attention. The article is also available as a [DX whitepaper](https://getdx.com/whitepaper/the-cafes-framework/). **Judgment:** That translation is where Charcoal works.
+**Practitioner:** [Houck, Kanat-Alexander, Kalliamvakou, Storey and Forsgren](https://doi.org/10.1145/3847288), ACM Queue 24(5), 24 September 2026, argue that an agent's results are bounded by the context it receives. Their pipeline is **Intent → Context → Harness → Model**. Models, harnesses and intent capture each have an engineering discipline; the translation from intent to context has received relatively little work. The article is also available as a [DX whitepaper](https://getdx.com/whitepaper/the-cafes-framework/). **Judgment:** That translation is where Charcoal works.
 
-The authors identify three pressures. Poor context worsens developer experience when a person must repeat or repair instructions; it increases cost; and it can create liability. The [article](https://doi.org/10.1145/3847288) cites the 2024 Air Canada chatbot ruling, EchoLeak (CVE-2025-32711) against Microsoft 365 Copilot, and CamoLeak (CVE-2025-59145) against GitHub Copilot Chat through hidden pull-request instructions. These incident references were not individually checked.
+The authors identify three pressures. Poor context worsens developer experience when a person must notice, diagnose and re-explain; it increases cost; and it can create liability. The [article](https://doi.org/10.1145/3847288) cites the 2024 Air Canada chatbot ruling, EchoLeak (CVE-2025-32711) against Microsoft 365 Copilot, and CamoLeak (CVE-2025-59145) against GitHub Copilot Chat through hidden pull-request instructions. These incident references were not individually checked.
 
-The article also cites vendor case studies: Notion reports roughly 90% lower cost through prompt caching, and Meta reports roughly 40% fewer tool calls and tokens with precomputed context files across more than 4,100 files. Those are case-study claims, not independent benchmarks.
+The article also cites vendor case studies: Notion reports roughly 90% lower cost with unchanged output quality through prompt caching, and Meta reports roughly 40% fewer tool calls and tokens after precomputing concise context files for a data pipeline spanning several repositories and more than 4,100 files. Those are case-study claims, not independent benchmarks.
 
 ## Intent debt and prerequisites
 
-**Practitioner:** [Storey's Triple Debt Model](https://queue.acm.org/doi/10.1145/3807966), also an [arXiv preprint](https://arxiv.org/abs/2603.22106), describes intent debt as erosion of explicit rationale, goals and constraints. Once work is delegated, “whatever intent was never made explicit is simply absent.” Storey argues that intent is best captured when a decision is made; later recovery can be difficult or impossible.
+**Practitioner:** [Storey's Triple Debt Model](https://queue.acm.org/doi/10.1145/3807966), also an [arXiv preprint](https://arxiv.org/abs/2603.22106), describes intent debt as the absence or erosion of explicit rationale, goals and constraints that guide how humans and agents evolve a system. Storey argues that intent “is best captured at the moment key decisions are made, as recovering it later can be impossible.”
 
-**Judgment:** Before judging context quality, the information must be written down, reachable and findable. The third prerequisite is often hardest when decisions remain in hallway conversations, meetings or private messages. As [CAFE(S)](https://doi.org/10.1145/3847288) puts it, “No amount of context engineering can retrieve what was never captured.” Eliminate missing, incorrect and stale context before optimizing brevity: “a slightly verbose context is usually preferable to one that is missing critical information.”
+**Practitioner:** [CAFE(S)](https://doi.org/10.1145/3847288) sets three preconditions before its properties apply: the agent can reach the sources, can find the relevant slice, and the information exists at all. The article calls the third the hardest, because much knowledge lives only in hallway conversations, unrecorded meetings and private messages: “No amount of context engineering can retrieve what was never captured.” It advises eliminating missing, incorrect and stale context before optimizing brevity: “A slightly verbose context is usually preferable to one that is missing critical information or that contains inaccurate guidance.”
 
 ## The five properties
 
@@ -73,8 +73,8 @@ These are **Judgment**, not a validated CAFE(S) implementation:
 
 **Judgment:** The article cautions against rigid templates; [elicitation methods](11-elicitation-methods.md) and [session compaction](16-session-compaction.md) recommend fixed templates for small models. A template can specify required content without fixing the format. The article does not evaluate small models, so this is a reconciliation, not a measured result.
 
-The [product vision](../../product-vision.md#i-lean-always-loaded-context) sets a user-accepted size bound on always-loaded context. Treat that as a guardrail, not a claim that smaller is always better: completeness and correctness come first. Before this document, the research set gave prompt injection and overshared context little attention.
+The [product vision](../../product-vision.md#i-lean-always-loaded-context) sets a user-accepted size bound on always-loaded context. Treat that as a guardrail, not a claim that smaller is always better: completeness and correctness come first.
 
 ## Gaps and uncertainty
 
-CAFE(S) is a definition, not a validated measurement system; no evidence here ties property levels to outcomes. The Notion and Meta case-study figures were not independently verified. The article does not address small-model differences, and its reference list was not checked item by item. See [sources](sources.md).
+CAFE(S) is a definition, not a validated measurement system; no evidence here ties property levels to outcomes. The Notion and Meta figures and the incident references were checked as the article reports them, not against the original case studies or rulings. The article does not address small-model differences, and its reference list was not checked item by item. The CAFE(S) article and Storey's preprint were read in full; the DX podcast is reviewer-reported. See [sources](sources.md).
