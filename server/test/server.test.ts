@@ -320,7 +320,8 @@ describe("store concurrency", () => {
     ]);
     expect(outcomes.filter(o => o.status === "fulfilled")).toHaveLength(1);
     const rejected = outcomes.find(o => o.status === "rejected") as PromiseRejectedResult;
-    expect(rejected.reason.reason).toBe("stale_version");
+    const error: unknown = rejected.reason;
+    expect(error, error instanceof Error ? error.stack : String(error)).toMatchObject({ reason: "stale_version" });
     const winner = outcomes.find(o => o.status === "fulfilled") as PromiseFulfilledResult<Awaited<ReturnType<Store["mutate"]>>>;
     expect(a.resume(id, "one")).toEqual(winner.value);
     expect(winner.value?.version).not.toBe(created.version);
