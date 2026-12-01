@@ -10,7 +10,7 @@
 - [Foundation order](04-foundation-order.md): Which constraints must precede which decisions, and which gates earn their cost?
 - [Repository structure](05-repository-structure.md): Where should instructions, skills, tools, contracts and reference material live?
 - [Architecture documentation](06-architecture-documentation.md): What helps an agent change a system safely, and when should writing stop?
-- `07-planning-decisions.md` — in progress: planning and decision-making.
+- [Planning decisions](07-planning-decisions.md): What must the user decide before an agent plans, and what gets missed?
 - [Research and elicitation loops](08-research-and-elicitation-loops.md): When should an agent inspect, ask, research and implement?
 - [Agent rules](09-agent-rules.md): Which standing rules prevent costly failures, and which waste attention?
 - [Agent tooling](10-agent-tooling.md): Which tools improve agent results, and which must the harness force?

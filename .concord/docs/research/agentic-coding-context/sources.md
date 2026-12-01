@@ -54,6 +54,11 @@ Three primary texts were directly checked: the abstract and introduction of Ghim
 | [CLARITI](https://arxiv.org/abs/2604.14624) | Clarification efficiency and resolution rate, including an 8B model and GPT-5. | Reported by reviewer |
 | [Prism](https://arxiv.org/abs/2601.08653) | Question batching and dependency ordering for web-intent clarification. | Reported by reviewer |
 | [ClarifyCodeBench](https://arxiv.org/abs/2607.00711) | Coding-model clarification and effects of accumulated ambiguity. | Reported by reviewer |
+| [HumanEvalComm](https://arxiv.org/abs/2406.00215) | Clarification and coding outcomes on 762 ambiguous tasks; 2025. | Reported by reviewer |
+| [Learning to Ask](https://aclanthology.org/2025.emnlp-main.1104/) | Missing information in 1,000 real queries and agent clarification; EMNLP 2025. | Reported by reviewer |
+| [Eckhardt et al.](https://www.computer.org/csdl/proceedings-article/re/2016/4121a046/12OmNxH9XfB) | Incompleteness of industrial performance requirements; IEEE RE 2016. | Reported by reviewer |
+| [Robiolo et al.](https://arxiv.org/abs/1909.12716) | Documentation of quality requirements among 398 survey responses; 2019. | Reported by reviewer |
+| [MAST](https://arxiv.org/abs/2503.13657) | Multi-agent failure modes, including termination and verification; NeurIPS 2025. | Reported by reviewer |
 
 ## Vendor documentation and case studies
 
@@ -99,6 +104,11 @@ Three primary texts were directly checked: the abstract and introduction of Ghim
 | [Anthropic code execution with MCP](https://www.anthropic.com/engineering/code-execution-with-mcp) | Progressive tool disclosure and token use in an MCP example; 4 November 2025. | Reported by reviewer |
 | [Spec Kit clarify](https://raw.githubusercontent.com/github/spec-kit/main/templates/commands/clarify.md) | Ambiguity checklist, question budget and specification updates; project command template. | Reported by reviewer |
 | [Kiro requirements-first](https://kiro.dev/docs/specs/feature-specs/requirements-first/) | Requirements and EARS-style acceptance criteria; vendor documentation. | Reported by reviewer |
+| [Codex plan template](https://github.com/openai/codex/blob/main/codex-rs/collaboration-mode-templates/templates/plan.md) | Discoverable facts, user choices, ambiguity, migration and rollout in planning; vendor template. | Reported by reviewer |
+| [Google Cloud approach to change](https://cloud.google.com/docs/cloud-approach-to-change) | Design-review requirements and reliability and security review for major changes. | Reported by reviewer |
+| [Google Cloud architecture decision records](https://docs.cloud.google.com/architecture/architecture-decision-records) | Architectural decision records and their context; vendor guidance. | Reported by reviewer |
+| [Spec Kit clarify checklist](https://github.com/github/spec-kit/blob/main/templates/commands/clarify.md) | Failure states, data lifecycle, integrations, operational limits and completion signals. | Reported by reviewer |
+| [AWS OPS01-BP06](https://docs.aws.amazon.com/wellarchitected/latest/operational-excellence-pillar/ops_priorities_eval_tradeoffs.html) | Operational trade-offs and priorities; vendor guidance. | Reported by reviewer |
 
 ## Standards, operations and design references
 
@@ -140,6 +150,7 @@ Three primary texts were directly checked: the abstract and introduction of Ghim
 | [to-spec workflow](https://github.com/mattpocock/skills/blob/main/docs/engineering/to-spec.md), [to-spec skill](https://raw.githubusercontent.com/mattpocock/skills/main/skills/engineering/to-spec/SKILL.md) | Clarification-to-delivery sequence and specification synthesis. | Reported by reviewer |
 | [Superpowers brainstorming](https://github.com/obra/superpowers/blob/main/skills/brainstorming/SKILL.md) | Project orientation, sequential questions and solution proposals; practitioner skill. | Reported by reviewer |
 | [Example Mapping](https://medium.com/@mattwynne/introducing-example-mapping-42ccd15f8adf) | Time-boxed story, rules, examples and questions; Matt Wynne, 2015. | Reported by reviewer |
+| [Shape Up appetite](https://basecamp.com/shapeup/1.2-chapter-03) | Setting an appetite for work before shaping a solution; practitioner method. | Reported by reviewer |
 
 ## Gaps and uncertainty
 
