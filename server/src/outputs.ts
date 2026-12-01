@@ -19,53 +19,83 @@ function canonical(value: unknown): string {
   }
   return JSON.stringify(value);
 }
-const within = (root: string, child: string) => {
-  const relative = path.relative(root, child);
-  return relative === "" || (relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative));
-};
 export function worktree(target: string): string {
   const env = { ...process.env };
   delete env.GIT_DIR; delete env.GIT_WORK_TREE; delete env.GIT_COMMON_DIR;
   return fs.realpathSync.native(execFileSync("git", ["rev-parse", "--show-toplevel"], { cwd: target, env, encoding: "utf8" }).replace(/\r?\n$/, ""));
 }
-function safePath(root: string, relative: string): string {
-  if (!relative || path.isAbsolute(relative) || path.win32.isAbsolute(relative) || relative.split(/[\\/]/).some(x => x === ".." || x.toLowerCase() === ".git")) {
-    throw new Refusal("invalid_output_path", "Output paths must be relative and outside .git.");
+function invalidPath(message: string): never { throw new Refusal("invalid_output_path", message); }
+function changed(): never { throw new Refusal("output_changed", "An output changed after confirmation."); }
+function pathParts(relative: string): string[] {
+  if (!relative || path.posix.isAbsolute(relative) || path.win32.isAbsolute(relative)) invalidPath("Output paths must be relative.");
+  const parts = relative.split(/[\\/]/).filter(part => part && part !== ".");
+  if (parts.some(part => part === ".." || part.toLowerCase() === ".git" || /[<>:"|?*\u0000-\u001f]|[. ]$/.test(part) ||
+    /^(?:con|prn|aux|nul|(?:com|lpt)[1-9¹²³])(?: *\.|$)/i.test(part))) {
+    invalidPath("Output paths must use portable names outside .git.");
   }
-  const absolute = path.resolve(root, relative);
-  if (!within(root, absolute)) throw new Refusal("invalid_output_path", "Output path escapes the worktree.");
+  return parts;
+}
+const statAt = (file: string) => fs.lstatSync(file, { bigint: true, throwIfNoEntry: false });
+const sameFile = (a: fs.BigIntStats, b: fs.BigIntStats) => a.dev === b.dev && a.ino === b.ino;
+function dirsAt(root: string, parts: string[], create = false): fs.BigIntStats[] | undefined {
+  const dirs: fs.BigIntStats[] = [];
   let cursor = root;
-  for (const part of path.relative(root, absolute).split(path.sep).filter(Boolean)) {
+  for (const part of ["", ...parts]) {
     cursor = path.join(cursor, part);
-    try {
-      const stat = fs.lstatSync(cursor);
-      if (stat.isSymbolicLink() && !fs.existsSync(cursor)) throw new Refusal("invalid_output_path", "Output path contains a dangling symlink.");
-      const resolved = fs.realpathSync.native(cursor);
-      if (!within(root, resolved) || path.relative(root, resolved).split(path.sep).some(x => x.toLowerCase() === ".git")) {
-        throw new Refusal("invalid_output_path", "Output path escapes the worktree or enters .git.");
-      }
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    let stat = statAt(cursor);
+    if (!stat && part && create) {
+      try { fs.mkdirSync(cursor); }
+      catch (error) { if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error; }
+      stat = statAt(cursor);
     }
+    if (!stat && part && !create) return undefined;
+    if (!stat?.isDirectory() || path.relative(cursor, fs.realpathSync.native(cursor)) !== "") {
+      invalidPath("Output parents must be real directories inside the worktree, not symbolic links or junctions.");
+    }
+    dirs.push(stat);
   }
-  return absolute;
+  return dirs;
 }
-function existing(root: string, relative: string): Buffer | null {
-  try { return fs.readFileSync(safePath(root, relative)); }
-  catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return null; throw error; }
+function requireSameDirs(root: string, parts: string[], before: fs.BigIntStats[]): void {
+  const current = dirsAt(root, parts);
+  if (!current || current.some((dir, i) => !sameFile(dir, before[i]))) changed();
 }
-function canonicalDestination(root: string, relative: string): string {
-  const absolute = safePath(root, relative);
-  let ancestor = absolute;
-  while (!fs.existsSync(ancestor)) ancestor = path.dirname(ancestor);
-  return path.resolve(fs.realpathSync.native(ancestor), path.relative(ancestor, absolute));
+function readRegular(file: string): { stat: fs.BigIntStats; bytes: Buffer } | null {
+  const before = statAt(file);
+  if (!before) return null;
+  if (!before.isFile()) invalidPath("An output must be a regular file, not a symbolic link.");
+  const { O_RDONLY, O_NOFOLLOW, O_NONBLOCK } = fs.constants;
+  const fd = fs.openSync(file, O_RDONLY | (O_NOFOLLOW ?? 0) | (O_NONBLOCK ?? 0));
+  try {
+    const opened = fs.fstatSync(fd, { bigint: true });
+    if (!opened.isFile() || !sameFile(before, opened)) changed();
+    const bytes = fs.readFileSync(fd);
+    const after = statAt(file);
+    if (!after?.isFile() || !sameFile(opened, after) || after.mtimeNs !== opened.mtimeNs || after.ctimeNs !== opened.ctimeNs) changed();
+    return { stat: after, bytes };
+  } finally { fs.closeSync(fd); }
+}
+function output(root: string, relative: string, create = false) {
+  const parts = pathParts(relative);
+  const parents = parts.slice(0, -1);
+  const file = path.join(root, ...parts);
+  const dirs = dirsAt(root, parents, create);
+  const prior = dirs ? readRegular(file) : null;
+  if (dirs) requireSameDirs(root, parents, dirs);
+  return { file, parents, dirs, prior };
 }
 function detect(root: string, explicit: string | undefined, candidates: string[], fallback: string): string {
-  if (explicit !== undefined) { safePath(root, explicit); return explicit; }
+  if (explicit !== undefined) {
+    const parts = pathParts(explicit);
+    dirsAt(root, parts);
+    return parts.join("/");
+  }
   for (const candidate of candidates) {
-    const absolute = safePath(root, candidate);
-    try { if (fs.statSync(absolute).isDirectory()) return candidate; }
-    catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
+    try {
+      if (fs.statSync(path.join(root, candidate)).isDirectory() && dirsAt(root, pathParts(candidate))) return candidate;
+    } catch (error) {
+      if (!["ENOENT", "ENOTDIR"].includes((error as NodeJS.ErrnoException).code ?? "")) throw error;
+    }
   }
   return fallback;
 }
@@ -77,11 +107,14 @@ function diff(file: string, before: string, after: string): string {
 function present(value: unknown): string { return typeof value === "string" && value ? value : "(not provided)"; }
 function section(title: string, value: unknown): string { return `## ${title}\n\n${present(value)}\n`; }
 function links(from: string, decisions: { key: string; path: string }[]): string {
-  return decisions.length ? `## Decisions\n\n${decisions.map(d => `- [${d.key}](${path.posix.relative(path.posix.dirname(from), d.path)})`).join("\n")}\n` : "";
+  return decisions.length ? `## Decisions\n\n${decisions.map(d => {
+    const target = path.posix.relative(path.posix.dirname(from), d.path).split("/").map(encodeURIComponent).join("/");
+    return `- [${d.key}](<${target}>)`;
+  }).join("\n")}\n` : "";
 }
 function recordsHash(subject: Subject): string {
   const { proposal: _proposal, ...records } = subject.records;
-  return hash(canonical(records));
+  return hash(canonical({ name: subject.name, command: subject.command, phase: subject.phase, records }));
 }
 function digest(subject: Subject, proposal: Omit<Proposal, "bindingDigest" | "status">): string {
   return hash(canonical({ subjectKey: subject.key, identity: proposal.identity, worktree: proposal.worktree, files: proposal.files.map(({ path, sha256, priorSha256 }) => ({ path, sha256, priorSha256 })), stateVersion: proposal.stateVersion, recordsVersion: proposal.recordsVersion }));
@@ -106,16 +139,16 @@ export function propose(subject: Subject, identity: string, root: string, locati
       while (current.replaces) {
         const previous = records.decisions.find(d => d.id === current.replaces);
         if (!previous) break;
-        chain.push(previous); current = previous;
+        if (previous.status === "settled") chain.push(previous);
+        current = previous;
       }
       return { path: file, key, content: header + `# Decision: ${present(decision.question)}\n\n` + chain.map((d, i) => `${i ? "## Superseded choice" : "## Choice"}\n\n${present(d.choice)}\n\n${section("Rationale", d.rationale)}\n${section("Quoted wording", d.quotedWording)}`).join("\n") };
     })];
-  if (new Set(rendered.map(f => canonicalDestination(root, f.path))).size !== rendered.length) throw new Refusal("output_path_collision", "Output paths collide.");
   const shown: unknown[] = [];
   const files = rendered.map(f => {
-    const prior = existing(root, f.path);
+    const prior = output(root, f.path).prior?.bytes ?? null;
     const priorText = prior?.toString("utf8");
-    if (prior !== null && !priorText!.startsWith(`${outputMarker(subject.key)}\n`)) throw new Refusal("output_ownership", "Output file is not owned by this subject.", { path: f.path });
+    if (priorText !== undefined && priorText.split(/\r?\n/, 1)[0] !== outputMarker(subject.key)) throw new Refusal("output_ownership", "Output file is not owned by this subject.", { path: f.path });
     shown.push(prior !== null && !prior.equals(Buffer.from(f.content)) ? { path: f.path, key: f.key, diff: diff(f.path, priorText!, f.content) } : f);
     return { ...f, sha256: hash(f.content), priorSha256: prior === null ? null : hash(prior) };
   });
@@ -128,28 +161,26 @@ export function confirm(subject: Subject, identity: string, root: string, bindin
     throw new Refusal("stale_proposal", "The proposal is stale or does not match.");
   }
   for (const f of proposal.files) {
-    const old = existing(root, f.path);
+    const old = output(root, f.path).prior?.bytes ?? null;
     if ((old === null ? null : hash(old)) !== f.priorSha256) throw new Refusal("stale_proposal", "A proposed output has changed.", { path: f.path });
   }
   proposal.status = "confirmed";
 }
-export function write(subject: Subject, identity: string, root: string, writer?: (file: string, content: string) => void): { path: string; status: string }[] {
+export function write(subject: Subject, identity: string, root: string, beforeCommit?: (file: string) => void): { path: string; status: string }[] {
   const proposal = subject.records.proposal as Proposal | undefined;
   if (!proposal || !["confirmed", "written"].includes(proposal.status) || proposal.identity !== identity || proposal.worktree !== root || proposal.recordsVersion !== recordsHash(subject) || proposal.files.some(f => hash(f.content) !== f.sha256) || digest(subject, proposal) !== proposal.bindingDigest) throw new Refusal("not_confirmed", "A matching confirmed proposal is required.");
   const reports: { path: string; status: string }[] = [];
   for (const f of proposal.files) {
     try {
-      const old = existing(root, f.path);
-      const oldHash = old === null ? null : hash(old);
-      if (oldHash !== f.sha256 && oldHash !== f.priorSha256) throw new Refusal("output_changed", "An output changed after confirmation.");
+      const found = output(root, f.path);
+      const oldHash = found.prior ? hash(found.prior.bytes) : null;
+      if (oldHash !== f.sha256 && oldHash !== f.priorSha256) changed();
       if (oldHash !== f.sha256) {
-        const absolute = safePath(root, f.path);
-        fs.mkdirSync(path.dirname(absolute), { recursive: true });
-        safePath(root, f.path);
-        if (writer) writer(absolute, f.content);
-        else atomicWrite(absolute, f.content, oldHash);
+        const destination = found.dirs ? found : output(root, f.path, true);
+        if (!destination.dirs || (!found.dirs && destination.prior)) changed();
+        atomicWrite(root, destination, destination.dirs, f, beforeCommit);
       }
-      if (hash(fs.readFileSync(safePath(root, f.path))) !== f.sha256) throw new Error("Output verification failed.");
+      verify(root, f);
       reports.push({ path: f.path, status: oldHash === f.sha256 ? "already_written" : "written" });
     } catch (error) {
       const reason = error instanceof Refusal ? error.reason : "output_write_failed";
@@ -158,35 +189,60 @@ export function write(subject: Subject, identity: string, root: string, writer?:
   }
   for (const f of proposal.files) {
     try {
-      if (hash(fs.readFileSync(safePath(root, f.path))) !== f.sha256) throw new Error("Output verification failed.");
+      verify(root, f);
     } catch (error) {
-      throw new Refusal("output_write_failed", error instanceof Error ? error.message : "Output verification failed.", { files: [...reports, { path: f.path, status: "refused", reason: "output_write_failed" }] });
+      const reason = "output_write_failed";
+      throw new Refusal(reason, error instanceof Error ? error.message : "Output verification failed.", { files: reports.map(r => r.path === f.path ? { path: r.path, status: "refused", reason } : r) });
     }
   }
   proposal.status = "written";
   return reports;
 }
-function atomicWrite(file: string, content: string, expected: string | null): void {
-  const temp = `${file}.${randomUUID()}.tmp`;
+function verify(root: string, f: OutputFile): void {
+  const verified = output(root, f.path).prior;
+  if (!verified || hash(verified.bytes) !== f.sha256) throw new Error("Output verification failed.");
+}
+function atomicWrite(root: string, destination: ReturnType<typeof output>, dirs: fs.BigIntStats[], f: OutputFile, beforeCommit?: (file: string) => void): void {
+  const { file, parents, prior } = destination;
+  const temp = path.join(path.dirname(file), `.charcoal-${randomUUID()}.tmp`);
+  let staged: fs.BigIntStats | undefined;
   try {
-    fs.writeFileSync(temp, content, { encoding: "utf8", flag: "wx" });
-    if (expected === null) {
+    requireSameDirs(root, parents, dirs);
+    const fd = fs.openSync(temp, "wx", prior ? Number(prior.stat.mode & 0o777n) : 0o666);
+    try {
+      staged = fs.fstatSync(fd, { bigint: true });
+      requireSameDirs(root, parents, dirs);
+      if (prior && process.platform !== "win32") fs.fchmodSync(fd, Number(prior.stat.mode & 0o777n));
+      fs.writeFileSync(fd, f.content, "utf8");
+    } finally { fs.closeSync(fd); }
+    beforeCommit?.(file);
+    requireSameDirs(root, parents, dirs);
+    const ready = readRegular(temp);
+    if (!ready || !sameFile(ready.stat, staged) || hash(ready.bytes) !== f.sha256) changed();
+    const current = readRegular(file);
+    if (prior ? !current || !sameFile(current.stat, prior.stat) || hash(current.bytes) !== f.priorSha256 : current !== null) changed();
+    requireSameDirs(root, parents, dirs);
+    // Node cannot condition link/rename on directory and file identities.
+    if (!prior) {
       try { fs.linkSync(temp, file); }
       catch (error) {
-        if ((error as NodeJS.ErrnoException).code === "EEXIST") throw new Refusal("output_changed", "An output appeared after confirmation.");
+        if ((error as NodeJS.ErrnoException).code === "EEXIST") changed();
         throw error;
       }
     } else {
-      let current: Buffer;
-      try { current = fs.readFileSync(file); }
-      catch (error) {
-        if ((error as NodeJS.ErrnoException).code === "ENOENT") throw new Refusal("output_changed", "An output disappeared after confirmation.");
-        throw error;
-      }
-      if (hash(current) !== expected) throw new Refusal("output_changed", "An output changed after confirmation.");
       fs.renameSync(temp, file);
     }
   } finally {
-    try { fs.unlinkSync(temp); } catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
+    if (staged) removeTemp(root, parents, dirs, temp, staged);
   }
+}
+function removeTemp(root: string, parents: string[], dirs: fs.BigIntStats[], temp: string, staged: fs.BigIntStats): void {
+  try { requireSameDirs(root, parents, dirs); }
+  catch (error) {
+    // If the directory moved, do not follow its replacement to clean up.
+    if (error instanceof Refusal || (error as NodeJS.ErrnoException).code === "ENOENT") return;
+    throw error;
+  }
+  const current = statAt(temp);
+  if (current?.isFile() && sameFile(current, staged)) fs.unlinkSync(temp);
 }

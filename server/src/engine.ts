@@ -34,29 +34,35 @@ function text(value: unknown): value is string { return typeof value === "string
 function item(phase: Phase, values: Record<string, unknown>): Item {
   return { id: randomUUID(), phase, needsRework: false, ...values };
 }
-function decisionKey(r: Records, question: unknown, supplied: unknown, previous?: Item, checkCollision = true): string {
-  if (supplied !== undefined && (typeof supplied !== "string" || supplied.length > 128 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(supplied))) {
-    fail("invalid_key", "Invalid decision key.");
+function decisionChain(r: Records, current: Item): Item[] {
+  const chain: Item[] = [];
+  const seen = new Set<string>();
+  for (let d: Item | undefined = current; d; d = r.decisions.find(previous => previous.id === d!.replaces)) {
+    if (seen.has(d.id)) fail("invalid_record", "Decision chain contains a cycle.");
+    seen.add(d.id);
+    chain.push(d);
   }
+  return chain;
+}
+function decisionKey(r: Records, question: unknown, supplied: unknown, previous?: Item, checkCollision = true): string {
+  if (supplied !== undefined && (typeof supplied !== "string" || supplied.length > 123 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(supplied))) {
+    fail("invalid_key", "Decision keys must be kebab case and at most 123 characters.");
+  }
+  const locked = previous && decisionChain(r, previous).find(d => d.status === "settled" || d.status === "revisiting")?.decisionKey;
+  if (locked && supplied !== undefined && supplied !== locked) fail("decision_key_conflict", "A replacement must retain its decision key.");
   const derived = String(question ?? "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40).replace(/-+$/, "") || "decision";
-  const key = previous?.decisionKey as string | undefined ?? supplied as string | undefined ?? derived;
-  if (previous?.decisionKey && supplied !== undefined && supplied !== previous.decisionKey) fail("decision_key_conflict", "A replacement must retain its decision key.");
-  const existing = r.decisions.find(d => d.status === "settled" && !d.supersededBy && d.id !== previous?.id && d.decisionKey === key);
-  if (checkCollision && existing) throw new Refusal("decision_key_collision", "Decision key is already in use.", { decision: existing });
+  const key = (locked ?? supplied ?? previous?.decisionKey ?? derived) as string;
+  if (checkCollision) {
+    const existing = r.decisions.find(d => d.status === "settled" && !d.supersededBy && d.id !== previous?.id && d.decisionKey === key);
+    if (existing) throw new Refusal("decision_key_collision", "Decision key is already in use. Choose another key.", { decision: existing });
+  }
   return key;
 }
 export function ensureDecisionKeys(subject: Subject): void {
   const r = recordsFor(subject);
   for (const current of r.decisions.filter(d => d.status === "settled" && !d.supersededBy)) {
     const key = decisionKey(r, current.question, current.decisionKey, current);
-    let decision: Item | undefined = current;
-    const seen = new Set<string>();
-    while (decision) {
-      if (seen.has(decision.id)) fail("invalid_record", "Decision chain contains a cycle.");
-      seen.add(decision.id);
-      decision.decisionKey = key;
-      decision = r.decisions.find(d => d.id === decision!.replaces);
-    }
+    for (const decision of decisionChain(r, current)) decision.decisionKey = key;
   }
 }
 function get(records: Records, collection: "decisions" | "questions" | "concerns" | "requirements" | "unknowns", id: unknown): Item {
@@ -93,7 +99,7 @@ export function assertConfirmable(subject: Subject): void {
   const r = recordsFor(subject);
   if (subject.phase !== "challenge") fail("confirmation_phase", "Final confirmation is only allowed in challenge and confirm.");
   if (allItems(r).some(x => x.needsRework)) fail("rework_required", "Affected records need rework.");
-  if (r.decisions.some(d => !d.supersededBy && d.material !== false && (d.status === "pending" || d.status === "revisiting"))) fail("decision_open", "Resolve open material decisions.");
+  if (r.questions.some(q => q.status === "open") || r.decisions.some(d => !d.supersededBy && d.material !== false && (d.status === "pending" || d.status === "revisiting"))) fail("decision_open", "Resolve unanswered questions and open material decisions.");
   if (r.requirements.some(x => x.critical === true && !text(x.check))) fail("check_required", "A critical requirement needs a check.");
   if (r.unknowns.some(x => !text(x.impact))) fail("impact_required", "Name the impact of each unknown.");
   if (r.concerns.some(c => c.disposition === "open" || !text(c.reason))) fail("concern_undisposed", "Every concern needs a disposition and reason.");
@@ -127,8 +133,8 @@ export function operate(subject: Subject, action: string, a: Record<string, any>
       const wording = a.quotedWording ?? d.quotedWording;
       if (!text(wording)) fail("wording_required", "Quoted wording is required to settle a decision.");
       if (a.choice !== undefined && a.choice !== d.choice && !text(a.quotedWording)) fail("wording_required", "A corrected choice needs its quoted wording.");
-      const key = decisionKey(r, d.question, d.decisionKey, d);
-      d.decisionKey = key;
+      const key = decisionKey(r, d.question, a.decisionKey ?? d.decisionKey, d);
+      for (const previous of decisionChain(r, d)) previous.decisionKey = key;
       if (a.choice !== undefined || a.rationale !== undefined) {
         const replacement = item("clarify", { question: d.question, choice: a.choice ?? d.choice, rationale: a.rationale ?? d.rationale, quotedWording: wording, decisionKey: key, status: "settled", material: d.material, replaces: d.id });
         d.supersededBy = replacement.id;
@@ -237,7 +243,12 @@ function answer(r: Records, q: Item, a: Record<string, any>): void {
   if (a.settle && !text(a.quotedWording)) fail("wording_required", "Quoted wording is required to settle a decision.");
   const key = decisionKey(r, q.text, a.decisionKey, old, a.settle === true);
   const d = item("clarify", { question: q.text, choice: a.answer, rationale: a.rationale ?? "", quotedWording: a.quotedWording ?? "", decisionKey: key, status: a.settle ? "settled" : "pending", material: a.material ?? true, ...(old ? { replaces: old.id } : {}) });
-  if (old) { if (old.status === "revisiting") old.status = "settled"; old.supersededBy = d.id; old.needsRework = false; }
+  if (old) {
+    for (const previous of decisionChain(r, old)) previous.decisionKey = key;
+    if (old.status === "revisiting") old.status = "settled";
+    old.supersededBy = d.id;
+    old.needsRework = false;
+  }
   r.decisions.push(d);
   q.status = "answered";
   q.decisionId = d.id;

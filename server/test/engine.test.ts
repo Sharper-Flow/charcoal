@@ -217,20 +217,23 @@ it("refuses final confirmation until every completion condition and concern hold
   expect((await check())).toMatchObject({ refused: false, result: { phase: "challenge" } });
 });
 it("reaches final confirmation through the tools alone", async () => {
-  await toClarify();
-  await call("record_question", { text: "Scope?", answer: "Small", quotedWording: "small", settle: true });
+  const key = "extracted";
+  await call("create_subject", { name: "Extracted", command: "sear" });
+  const sear = (name: string, args: Record<string, unknown> = {}) => call(name, { key, ...args });
+  await sear("record_draft", { field: "problem", text: "Preserve data" });
+  await sear("sear_enter_clarify");
+  await sear("record_question", { text: "Scope?", answer: "Small", quotedWording: "small", settle: true });
   for (const id of ["logging", "error-handling", "security", "observability", "testing", "data-migration", "context-security"])
-    await call("record_concern", { id, applicability: "applicable", disposition: "decided", reason: "Handled" });
-  await call("advance", { destination: "specify" });
-  await call("record_requirement", { text: "Works", critical: true, check: "It works" });
-  await call("record_unknown", { text: "Load" });
-  await call("advance", { destination: "design" });
-  await call("record_design", { boundaries: "a", ownership: "b", constraints: "c", rationale: "d", qualityScenarios: "e" });
-  await call("advance", { destination: "challenge" });
-  const check = async () => (await client.callTool({ name: "check_confirmation", arguments: { target: repo, key: "subject" } })).structuredContent as any;
+    await sear("record_concern", { id, applicability: "applicable", disposition: "decided", reason: "Handled" });
+  await sear("advance", { destination: "specify" });
+  await sear("record_requirement", { text: "Works", critical: true, check: "It works" });
+  const unknown = (await sear("record_unknown", { text: "Load" })).result.records.unknowns[0];
+  await sear("advance", { destination: "design" });
+  await sear("record_design", { boundaries: "a", ownership: "b", constraints: "c", rationale: "d", qualityScenarios: "e" });
+  await sear("advance", { destination: "challenge" });
+  const check = async () => (await client.callTool({ name: "check_confirmation", arguments: { target: repo, key } })).structuredContent as any;
   expect((await check()).reason).toBe("impact_required");
-  const unknown = (await call("resume")).result.records.unknowns[0];
-  await call("record_unknown", { id: unknown.id, text: "Load", impact: "Sizing" });
+  await sear("record_unknown", { id: unknown.id, text: "Load", impact: "Sizing" });
   expect((await check()).refused).toBe(false);
 });
 it("requires reason for each concern disposition and reinstates concerns", async () => {

@@ -1,6 +1,6 @@
 # Engine traceability
 
-The server checks recorded assertions, not their semantic truth. Every engine test also asserts that the target repository is unchanged.
+The server checks recorded assertions, not their semantic truth. Tests in `engine.test.ts` also assert that the target repository is unchanged.
 
 | Specification obligation | Evidence |
 | --- | --- |
@@ -10,12 +10,13 @@ The server checks recorded assertions, not their semantic truth. Every engine te
 | Example 4: present extracted decisions | `requires quoted candidate wording and keeps extracted draft material as draft`; presentation is skill-only. |
 | Example 9: resume without re-asking | `returns phase, open items and settled decisions on resume`; avoiding repetition is skill-only. |
 | Example 10 and concerns | `seeds seven concerns and reports undisposed concerns`; `refuses final confirmation until every completion condition and concern holds`. Applicability is skill-only. |
-| Decisions, not transcript; one home | `corrects rather than accepting the original answer and writes no repository files`; `writes the bound files, verifies them and removes recovery state without changing Git index or HEAD`. Transcript and duplication judgments are skill-only. |
+| Decisions, not transcript; one home | `uses defaults and renders every settled decision with one exact marker`; `renders the correction but not a candidate the user did not accept`; `shares a key across a superseded decision chain`; `writes the bound files, verifies them and removes recovery state without changing Git index, HEAD or refs`. Other transcript and duplication judgments are skill-only. |
 | CAFE(S) review | Skill-only. |
 | Revisits | `requires a revisit before a changed answer`; `rejects revisit forward until downstream requirements are reworked`; `refuses to advance past a decision under revisit until it is answered`; `flags dispositioned concerns, not open ones, on revisit`; `refuses revisiting extraction, which would bypass rework`; `starts coal at orient and refuses skipped phases`. |
-| Done conditions | `requires requirements and checks before leaving specify`; `refuses mismatched or stale confirmation and applies confirmation gates`; `uses defaults and renders every settled decision with one exact marker`. User review itself is skill-only. |
-| Output ownership and recovery | `refuses output owned by someone else`; `returns a unified diff for a marked file with changed content`; `retains confirmation after a write failure and resumes missing files without confirmation`; `refuses a changed file during recovery`. |
-| Output location | `detects directories in order independently by output kind`; `allows explicitly designated directories to override detection`; `refuses absolute, parent, Git and escaping symlink locations`. |
+| Done conditions | `requires requirements and checks before leaving specify`; `applies the … gate at final confirmation`; `refuses final confirmation for an unanswered question added during challenge`. User review itself is skill-only. |
+| Output proposal and binding | `refuses output proposal outside challenge`; `refuses confirmation without the shown digest and explicit user confirmation`; `refuses writing before explicit confirmation`; `invalidates a proposal on both a record edit and a change to a bound prior file`; `refuses a stale expected version at final confirmation`; `refuses stored output bytes that no longer match the confirmed digest`; `refuses confirmation and writing in another worktree of the same repository`. |
+| Output location and ownership | `uses defaults and renders every settled decision with one exact marker`; `detects directories in order independently by output kind`; `detects later directories in order: …`; `allows explicitly designated directories to override detection`; `refuses unsafe output location …`; `refuses output owned by someone else: …`; `returns a unified diff for a marked file with changed content`; `updates a confirmed marked file only when the original bytes still match`. |
+| Output writes and recovery | `writes the bound files, verifies them and removes recovery state without changing Git index, HEAD or refs`; `retains confirmation after a write failure and resumes missing files without confirmation`; `retains confirmation when written bytes fail verification`; `refuses a changed file during recovery`; `refuses replacing a new file identity even if its bytes match the prior output`; `refuses a directory swapped during publication and does not touch the other directory`. |
 
 | Engine refusal | Evidence |
 | --- | --- |
@@ -34,3 +35,4 @@ The server checks recorded assertions, not their semantic truth. Every engine te
 | `clarify_incomplete` | `keeps questions open and refuses clarify until answered and agreed` |
 | `design_incomplete` | `requires design before challenge and never advances out of challenge` |
 | `confirmation_phase`, `decision_open`, `impact_required`, `concern_undisposed` | `refuses final confirmation until every completion condition and concern holds` |
+| `decision_key_collision`, `decision_key_conflict`, `invalid_key` | `derives decision keys and refuses a collision with an existing decision`; `lets a pending candidate choose a new key after a collision`; `shares a key across a superseded decision chain` |

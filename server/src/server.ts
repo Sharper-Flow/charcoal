@@ -6,7 +6,7 @@ import { Store } from "./store.js";
 import { assertConfirmable, operate, view } from "./engine.js";
 import { confirm, propose, worktree, write, type Proposal } from "./outputs.js";
 
-export function createServer(options: { stateRoot?: string; now?: () => Date; outputWriter?: (file: string, content: string) => void } = {}): McpServer {
+export function createServer(options: { stateRoot?: string; now?: () => Date; beforeOutputCommit?: (file: string) => void } = {}): McpServer {
   const server = new McpServer({ name: "charcoal", version: "0.1.0" });
   const store = new Store(options.stateRoot ?? defaultStateRoot(), options.now);
   const identity = (target: string) => repositoryIdentity(target, store.root);
@@ -51,7 +51,7 @@ export function createServer(options: { stateRoot?: string; now?: () => Date; ou
   const str = z.string();
   register("record_draft", "draft", { field: str, text: str.optional(), gap: z.boolean().optional() });
   register("submit_candidate", "candidate", { question: str, choice: str, rationale: str, quotedWording: str.optional(), material: z.boolean().optional(), decisionKey: str.optional() });
-  register("agree", "agree", { id: str, choice: str.optional(), rationale: str.optional(), quotedWording: str.optional() });
+  register("agree", "agree", { id: str, choice: str.optional(), rationale: str.optional(), quotedWording: str.optional(), decisionKey: str.optional() });
   const answerFields = { answer: str.optional(), rationale: str.optional(), quotedWording: str.optional(), settle: z.boolean().optional(), material: z.boolean().optional(), revisitDecision: str.optional(), decisionKey: str.optional() };
   register("record_question", "question", { text: str, dependsOn: z.array(str).optional(), ...answerFields });
   register("answer_question", "answer", { id: str, ...answerFields });
@@ -90,7 +90,7 @@ export function createServer(options: { stateRoot?: string; now?: () => Date; ou
     ({ target, key, expectedVersion }) => result(async () => {
       const id = identity(target), root = worktree(target);
       let files: { path: string; status: string }[] = [];
-      const written = await store.mutate(id, key, expectedVersion, s => { files = write(s, id, root, options.outputWriter); return s; });
+      const written = await store.mutate(id, key, expectedVersion, s => { files = write(s, id, root, options.beforeOutputCommit); return s; });
       await store.mutate(id, key, written!.version, () => null);
       return { files };
     }));
