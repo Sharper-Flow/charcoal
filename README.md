@@ -24,7 +24,7 @@ The [agentic coding context research](.concord/docs/research/agentic-coding-cont
 
 ## Product direction
 
-The [product vision](.concord/docs/product-vision.md) describes the intended audience, goals and proposed measures. It is the approved direction, not a description of implemented features.
+The [product vision](.concord/docs/product-vision.md) describes the intended audience, goals and measures. Its original direction is approved; marked revisions await approval. It does not describe implemented features.
 
 ## Repository layout
 

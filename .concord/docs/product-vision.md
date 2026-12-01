@@ -1,10 +1,10 @@
 # Charcoal product vision
 
-The operator's vision for Charcoal. Quoted text is the operator's own words; the rest is text the operator approved.
+The operator's vision for Charcoal. Quoted text is the operator's own words; marked revisions await approval. (revision awaiting approval)
 
-**Status: approved by the operator on 2026-11-30, as written.**
+**Status:** approved by the operator on 2026-11-30; the revisions below await operator approval.
 
-This document is guidance, not law. Product law lives under `.concord/law/`; none exists yet. Changing this vision is product direction and requires operator approval under [CD-0254](https://github.com/Sharper-Flow/concord/blob/main/.concord/law/decisions/CD-0254-product-vision-documents.md).
+This vision is guidance, not law. No Product law exists yet. Vision changes require operator approval under [CD-0254](https://github.com/Sharper-Flow/concord/blob/main/.concord/law/decisions/CD-0254-product-vision-documents.md). (revision awaiting approval)
 
 ## Purpose
 
@@ -16,9 +16,37 @@ The intended audience and situations are:
 
 > "Intend for the user audience to be senior software engineers. They may be planning out a new project, trying to refactor an existing, trying to plan out major features, etc., and the goal of Charcoal is to provide them with that researched full-suite of everything we've documented in an optimal way and organization for their agents using the methodologies we've researched and will build in to this."
 
-The [research index](research/agentic-coding-context/README.md) names the subjects of that setup and links the evidence behind them. Charcoal's methods are to be built on this research, while recognizing the limits and mixed strength of its evidence. The operator intends the research to remain available:
+The [research index](research/agentic-coding-context/README.md) covers setup subjects and evidence. Charcoal's methods build on that research, recognizing its limits and mixed strength. The operator intends it to remain available: (revision awaiting approval)
 
 > "Charcoal will also ship with these research documents in the repository, so that we can continue to build on them, refine them, and use them when improving Charcoal"
+
+### What hurts now (revision awaiting approval)
+
+> "Agents often miss questions that should be asked or clarified during planning and instead have to ask questions during implementation. Setup knowledge is scattered. Always-loaded context with rules documents get fat. Agents have to verify facts instead of being able to trust a set knowledge base. Some key or even crucial parts of app development are skipped because the user never prompts or asks for it and the agent creates without it, like logging. Things get implemented first and then refactored into a shape they can be refactored into, instead of having a designed and thoughtful shape from the get-go. Major feature planning can stray too much towards starting to layout implementation plans before everything is fully understood and confirmed that needs to be"
+
+The knowledge base is the target repository's own; Charcoal helps form or restructure it so that repository's agents can trust it.
+
+### Principles for the knowledge Charcoal helps write (revision awaiting approval)
+
+> "A set of rules that deal with this problem like point instead of re-write for documentation. Gets rules down to core meaning and no fluff. Clarity through lack of noise."
+
+- Each fact has one home; other documents point to it.
+- Rules carry only their core meaning.
+- Checks enforce checkable rules.
+
+### Who the setup serves (revision awaiting approval)
+
+A strong planning agent works with the senior engineer; smaller or cheaper agents implement bounded slices. The setup must hold for the weakest agent that touches the code: binding rules appear where the work happens, and hooks enforce what a small model may skip.
+
+### How the commands act (revision awaiting approval)
+
+> "All the commands guide the agents through writing these things, but given a large change initiated by /charcoal, agent and user must decide how to handle. No need for specifics like using a branch, project/agent may already be set up with worktrees or sometihng"
+
+`/charcoal` reports an audit and a recommended change list; the agent writes changes the user agrees to. Charcoal prescribes no branch, worktree or other git mechanics.
+
+### Who installs it (revision awaiting approval)
+
+Charcoal is public; any senior engineer on Claude Code or OpenCode v2 can install it. It depends on no private tooling. Charcoal must not require Concord; Concord governs Charcoal's own development only.
 
 ### Entry points
 
@@ -34,60 +62,82 @@ The operator named the initial hosts:
 
 > "It will ship with support for Claude Code CLI and OpenCode v2 (CLI as well)."
 
-These entry points and host integrations are planned, not implemented. The form of the plugin can use whichever mechanisms are needed; the purpose is the quality of the conversation and its resulting setup or specification, not a particular transport.
+These entry points and host integrations are planned, not implemented. The plugin's mechanisms serve the conversation and resulting setup or specification, not a particular transport. (revision awaiting approval)
 
 ## Goals, with measures
 
-**The agent proposed these measures; the operator approved them on 2026-11-30.**
+**The operator approved the original measures on 2026-11-30; marked revisions await approval.** (revision awaiting approval)
 
 ### A. Complete setup for an existing repository
 
 `/charcoal` should make the applicable agent-facing setup explicit and checkable for the repository and its stack.
 
-**Measure:** After a run, an audit against a checklist derived from the research finds every applicable item present or explicitly declined by the user. Examples include a short instruction file, one `check` entry point, enforced hooks, an architecture map connecting rule to check to owner, a test strategy and a compaction note. The audit records why an item does not apply rather than silently omitting it.
+**Measure:** The /charcoal report lists every applicable setup item with a recommended change or the user's recorded reason for declining it. After the agreed changes are applied, a re-run finds every agreed item present. (revision awaiting approval)
 
 ### B. Complete specification from ideas
 
 `/coal` should turn an idea into a specification and plan an implementation team can evaluate.
 
-**Measure:** At handoff, no unresolved decision could materially change scope or behavior; every critical requirement has an observable acceptance check; and remaining unknowns are named with their impact. The [elicitation research](research/agentic-coding-context/11-elicitation-methods.md) treats this as a sufficiency judgment, not proof that every possible omission has been found.
+**Measure:** At handoff, no unresolved decision could materially change scope or behavior; critical requirements have observable acceptance checks; and remaining unknowns and their impact are named. The [elicitation research](research/agentic-coding-context/11-elicitation-methods.md) treats this as a sufficiency judgment, not proof against all omissions. (revision awaiting approval)
 
 ### C. Refine the current conversation
 
 `/sear` should work from the subject the user and agent are already discussing.
 
-**Measure:** The resulting specification meets the same completeness bar as goal B without restarting the conversation. Settled answers appear as decisions or requirements, not a transcript.
+**Measure:** The specification meets goal B's completeness bar without restarting. Settled answers appear as decisions or requirements, not a transcript. (revision awaiting approval)
 
 ### D. Evidence-based methods
 
-Charcoal's recommendations should have a traceable reason, and its research and methods should not drift apart.
+Recommendations need traceable reasons; research and methods must not drift apart. (revision awaiting approval)
 
-**Measure:** Every recommendation Charcoal applies traces to a research document. When a method and the research disagree, the relevant method or research is changed to resolve the disagreement.
+**Measure:** Every applied recommendation traces to a research document. Disagreements between methods and research are resolved by changing the relevant method or research. (revision awaiting approval)
 
 ### E. Respect senior engineers' time and judgment
 
-Charcoal should investigate repository facts itself and ask for decisions evidence cannot settle. Its questions should offer a recommended answer without treating that recommendation as the user's decision.
+Charcoal investigates repository facts and asks for decisions evidence cannot settle, recommending answers without deciding for the user. (revision awaiting approval)
 
-**Measure:** Spot checks of sessions find no question the repository could have answered. Questions that require a decision include a recommendation. The [research and elicitation loop](research/agentic-coding-context/08-research-and-elicitation-loops.md) describes the distinction between investigation and user intent.
+**Measure:** Spot checks find no question the repository could answer. Decision questions include a recommendation. The [research and elicitation loop](research/agentic-coding-context/08-research-and-elicitation-loops.md) distinguishes investigation from user intent. (revision awaiting approval)
 
 ### F. Two hosts, one behavior
 
-The same user intent should not require a different product outcome because of the host.
+The same intent should have the same outcome on either host. (revision awaiting approval)
 
 **Measure:** Each planned command produces equivalent outputs on Claude Code CLI and OpenCode v2 CLI for the same input.
 
 ### G. Living research
 
-Research remains part of the product's source and can be refined as evidence changes.
+Research remains in the product's source and can change with the evidence. (revision awaiting approval)
 
-**Measure:** The research documents stay in the repository. A Charcoal method change that relies on new evidence updates the research set in the same change.
+**Measure:** Research documents stay in the repository. Method changes relying on new evidence update the research in the same change. (revision awaiting approval)
+
+### H. Questions settled before implementation (revision awaiting approval)
+
+The planning conversation surfaces questions that would otherwise arise during implementation.
+
+**Measure:** Spot checks of implementation sessions find no question that planning should have settled.
+
+### I. Lean always-loaded context (revision awaiting approval)
+
+**Measure:** The always-loaded instruction text in a repository Charcoal set up stays within a size bound the user accepted, and adding a rule moves detail to an on-demand home rather than growing it.
+
+### J. No silently skipped concerns (revision awaiting approval)
+
+Charcoal raises cross-cutting concerns the user did not mention, such as logging, error handling, security, observability, testing and data migration.
+
+**Measure:** Every applicable concern in Charcoal's concern list is decided or explicitly declined before planning closes.
+
+### K. Design before implementation (revision awaiting approval)
+
+**Measure:** `/coal` and `/sear` produce no implementation plan until the user has confirmed the requirements and the design shape.
 
 ## Non-goals
 
-**The agent proposed these non-goals; the operator approved them on 2026-11-30.**
+**The operator approved the original non-goals on 2026-11-30; marked additions await approval.** (revision awaiting approval)
 
 - Charcoal is not an implementation agent that writes the application's code.
 - Charcoal does not replace the team's planning system or Concord workflow.
 - The first release does not target hosts beyond Claude Code CLI and OpenCode v2 CLI.
 - Charcoal does not mandate a fixed technology stack or framework; setups adapt to the user's stack.
 - Charcoal does not make hidden decisions for the user about product direction, security, spending or data.
+- Charcoal does not require Concord or any other private tooling. (revision awaiting approval)
+- Charcoal does not prescribe git mechanics such as branches or worktrees. (revision awaiting approval)
