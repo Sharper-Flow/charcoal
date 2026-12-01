@@ -57,7 +57,12 @@
 | [Learning to Ask](https://aclanthology.org/2025.emnlp-main.1104/) | Missing information in 1,000 real queries and agent clarification; EMNLP 2025. | Reported by reviewer |
 | [Eckhardt et al.](https://www.computer.org/csdl/proceedings-article/re/2016/4121a046/12OmNxH9XfB) | Incompleteness of industrial performance requirements; IEEE RE 2016. | Reported by reviewer |
 | [Robiolo et al.](https://arxiv.org/abs/1909.12716) | Documentation of quality requirements among 398 survey responses; 2019. | Reported by reviewer |
-| [MAST](https://arxiv.org/abs/2503.13657) | Multi-agent failure modes, including termination and verification; NeurIPS 2025. | Reported by reviewer |
+| [Cemri et al., Why Do Multi-Agent LLM Systems Fail? (MAST)](https://arxiv.org/html/2503.13657v3), [NeurIPS paper](https://proceedings.neurips.cc/paper_files/paper/2025/file/b1041e52d3be19f0a9bc491657488e4a-Paper-Datasets_and_Benchmarks_Track.pdf) | Grounded taxonomy and 1,642 annotated traces across seven frameworks; interventions on MathChat and ChatDev. arXiv v3, 26 October 2025; NeurIPS 2025 Datasets and Benchmarks. | Primary text read |
+| [Who&When](https://arxiv.org/abs/2505.00212) | Multi-agent failure attribution across 127 systems; ICML 2025. | Reported by reviewer |
+| [TraceElephant](https://arxiv.org/abs/2604.22708) | Full execution traces versus output-only logs for attribution, including SWE-Agent on SWE-bench. | Reported by reviewer |
+| [AgenTracer](https://arxiv.org/abs/2509.03312) | Counterfactual replay, fault injection and reflection for failure attribution. | Reported by reviewer |
+| [Who&When Pro](https://arxiv.org/abs/2607.09996) | Failure attribution across task categories and dimensions; injected labels and full traces. | Reported by reviewer |
+| [FAMAS](https://arxiv.org/abs/2509.13782) | Replay-dependent multi-agent failure attribution. | Reported by reviewer |
 | [Dhar et al.](https://arxiv.org/abs/2403.01709) | LLM-generated architectural design decisions; 2024. | Reported by reviewer |
 | [Su et al.](https://arxiv.org/abs/2602.07609) | ADR violation detection across 980 ADRs and 109 repositories; 2026. | Reported by reviewer |
 | [Cervantes et al.](https://arxiv.org/abs/2506.22688) | LLM-assisted Attribute-Driven Design, structured iteration and human review; 2025 preprint. | Reported by reviewer |

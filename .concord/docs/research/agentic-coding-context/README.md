@@ -11,6 +11,7 @@
 - [Research and elicitation loops](08-research-and-elicitation-loops.md): When should an agent inspect, ask, research and implement?
 - [Elicitation methods](11-elicitation-methods.md): Which interviewing skills and loops build good requirements and acceptance criteria?
 - [Session compaction](16-session-compaction.md): What must survive when an agent's context is summarised, and in what form?
+- [Multi-agent failures](18-multi-agent-failures.md): How do planner and implementer agent systems fail, and what prevents it?
 
 ### Planning and requirements
 
