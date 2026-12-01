@@ -25,6 +25,7 @@
 - [Architecture documentation](06-architecture-documentation.md): What helps an agent change a system safely, and when should writing stop?
 - [Constraints by role](12-constraints-by-role.md): Which constraints should planning agents weigh, and which must implementation agents see at the point of change?
 - [Plans versus durable docs](14-plans-versus-durable-docs.md): What belongs only in an implementation plan, and what belongs in the repository's architecture docs?
+- [Context quality (CAFE(S))](17-context-quality-cafes.md): How do you judge whether the context handed to an agent is fit for the task?
 
 ### Rules and tooling
 

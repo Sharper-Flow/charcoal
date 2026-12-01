@@ -162,6 +162,10 @@
 
 | Source | What it measures or claims; scope | Checked |
 | --- | --- | --- |
+| [Houck, Kanat-Alexander, Kalliamvakou, Storey and Forsgren, CAFE(S)](https://doi.org/10.1145/3847288), [DX whitepaper](https://getdx.com/whitepaper/the-cafes-framework/) | Expert definition of context quality, five properties and context smells; ACM Queue 24(5), 24 September 2026. Definition, not a measurement system; full article read 30 November 2026. | Primary text read |
+| [Storey, From Technical Debt to Cognitive and Intent Debt](https://queue.acm.org/doi/10.1145/3807966), [arXiv preprint](https://arxiv.org/abs/2603.22106) | Triple Debt Model and loss of rationale, goals and constraints; 2026. | Reported by reviewer |
+| Air Canada chatbot ruling, EchoLeak CVE-2025-32711 and CamoLeak CVE-2025-59145, as cited in [CAFE(S)](https://doi.org/10.1145/3847288) | Legal and security examples; primary incident references not individually checked. | Reported by reviewer |
+| Notion prompt-caching and Meta precomputed-context case studies, as cited in [CAFE(S)](https://doi.org/10.1145/3847288) | Vendor-reported cost and tool-use figures; original case studies not individually checked. | Reported by reviewer |
 | [Agent Skills specification](https://agentskills.io/specification), [AGENTS.md](https://agents.md/) | Skill format and nested instruction convention; client support varies. | Reported by reviewer |
 | [MCP tools](https://modelcontextprotocol.io/specification/2026-07-28/server/tools), [MCP schema](https://github.com/modelcontextprotocol/specification/blob/main/schema/2026-07-28/schema.ts) | Tool output and error fields, annotations and defaults; version-specific specification. | Reported by reviewer |
 | [GitHub CODEOWNERS](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners) | Automatic review requests; platform documentation. | Reported by reviewer |
@@ -193,6 +197,7 @@
 
 | Source | What it measures or claims; scope | Checked |
 | --- | --- | --- |
+| [CAFE(S) co-author discussion](https://getdx.com/podcast/cafes-framework-improving-ai-agent-effectiveness/) | Clarity versus actionability and practical context quality; DX podcast. | Reported by reviewer |
 | [Jain, harness cost](https://martinfowler.com/articles/are-harnesses-worth-the-cost.html) | One greenfield Java service, ten runs per condition; combined contracts, examples and feedback; cost-optimized and frontier models. | Reported by reviewer |
 | [Böckeler on specification tools](https://martinfowler.com/articles/exploring-gen-ai/sdd-3-tools.html) | Agent overbuilding and up-front specification trade-offs; practitioner experience. | Reported by reviewer |
 | [Marmelab on specification-driven development](https://marmelab.com/blog/2025/11/12/spec-driven-development-waterfall-strikes-back.html) | Generated over-specification and value for new projects; practitioner experience. | Reported by reviewer |

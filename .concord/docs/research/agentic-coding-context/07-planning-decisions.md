@@ -53,4 +53,4 @@ See [communicating with agents](02-communicating-with-agents.md) for additional 
 
 ## Gaps and uncertainty
 
-No cited study ranks product-owner decisions by frequency or assigns decision rights by job title. The ordering is judgment, using requirements and agent-failure studies as proxies; rework cost depends on context. A joint Ameller–Eckhardt paper could not be identified, so this review uses separate sources only. Vendor documentation changes over time. The findings here are reviewer-reported and not rechecked against their sources; see [sources](sources.md).
+No cited study ranks product-owner decisions by frequency or assigns decision rights by job title. The ordering is judgment, using requirements and agent-failure studies as proxies; rework cost depends on context. A joint Ameller–Eckhardt paper could not be identified, so this review uses separate sources only. Vendor documentation changes over time. [MAST](18-multi-agent-failures.md) was read from its primary text; the other findings are reviewer-reported and not rechecked against their sources. See [sources](sources.md).
