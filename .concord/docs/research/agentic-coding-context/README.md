@@ -4,18 +4,31 @@
 
 ## Questions and reading guide
 
+### Working with agents
+
 - [Task briefs](01-task-briefs.md): Which details most improve an implementation assignment, and what can be left out?
 - [Communicating with agents](02-communicating-with-agents.md): What should a user say, what habits distract, and what will an agent fail to ask?
-- [Greenfield context](03-greenfield-context.md): What does a new project need before an agent starts, and what can wait?
+- [Research and elicitation loops](08-research-and-elicitation-loops.md): When should an agent inspect, ask, research and implement?
+- [Elicitation methods](11-elicitation-methods.md): Which interviewing skills and loops build good requirements and acceptance criteria?
+
+### Planning and requirements
+
+- [Planning decisions](07-planning-decisions.md): What must the user decide before an agent plans, and what gets missed?
 - [Foundation order](04-foundation-order.md): Which constraints must precede which decisions, and which gates earn their cost?
+- [Greenfield context](03-greenfield-context.md): What does a new project need before an agent starts, and what can wait?
+
+### Repository and architecture
+
 - [Repository structure](05-repository-structure.md): Where should instructions, skills, tools, contracts and reference material live?
 - [Architecture documentation](06-architecture-documentation.md): What helps an agent change a system safely, and when should writing stop?
-- [Planning decisions](07-planning-decisions.md): What must the user decide before an agent plans, and what gets missed?
-- [Research and elicitation loops](08-research-and-elicitation-loops.md): When should an agent inspect, ask, research and implement?
+- [Constraints by role](12-constraints-by-role.md): Which constraints should planning agents weigh, and which must implementation agents see at the point of change?
+
+### Rules and tooling
+
 - [Agent rules](09-agent-rules.md): Which standing rules prevent costly failures, and which waste attention?
 - [Agent tooling](10-agent-tooling.md): Which tools improve agent results, and which must the harness force?
-- [Elicitation methods](11-elicitation-methods.md): Which interviewing skills and loops build good requirements and acceptance criteria?
-- [Constraints by role](12-constraints-by-role.md): Which constraints should planning agents weigh, and which must implementation agents see at the point of change?
+- [Static checks](13-static-checks.md): How should type, lint, formatting and architecture checks give agents useful feedback?
+
 - [Sources](sources.md): Source scope and verification status.
 
 ## Evidence strength
@@ -36,6 +49,7 @@
 6. Settle a constraint before the first decision it can invalidate: distinguish hard-to-reverse decisions from reversible ones, rather than using a fixed stage.
 7. Remove history, duplicates and stale or aspirational rules; they mislead agents that treat text as true.
 8. Draft requirements before coding and fold every answer back into them; a better question does not guarantee a better specification.
+9. Harness beats instruction: run checks, formatting and required questions automatically instead of relying on the model to remember them.
 
 ## Gaps and uncertainty
 

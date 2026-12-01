@@ -67,6 +67,10 @@ Three primary texts were directly checked: the abstract and introduction of Ghim
 | [DevIntent](https://arxiv.org/abs/2608.07614) | Hidden-constraint violations among solutions passing stated tests; Haing et al., 2026. | Reported by reviewer |
 | [Irion et al.](https://arxiv.org/abs/2605.04973) | Tool awareness of infrastructure and organizational constraints; 2026. | Reported by reviewer |
 | [Tsuchida et al.](https://arxiv.org/abs/2611.04367) | Policy compliance across models, harnesses and wording; 2026. | Reported by reviewer |
+| [Krishnamurthi and Flatt](https://arxiv.org/abs/2606.01522) | Diagnostic richness and repair rates, including a 14B model; one language, small seeded errors. | Reported by reviewer |
+| [Generative Compilation](https://arxiv.org/abs/2607.13921) | Compiler-guided Rust generation and model-dependent results; 2026. | Reported by reviewer |
+| [Type-constrained generation, PLDI 2025](https://arxiv.org/abs/2504.09246), [2026 analysis](https://arxiv.org/abs/2606.21619) | Effects of type constraints and incomplete constrainers. | Reported by reviewer |
+| [TypeScript/JavaScript agent benchmark](https://www.worldprogramming.org/posts/type-errors-cost-our-coding-agents-under-1-of-their-time-xe5han) | Typing, checker use and agent success; attribution to Evil Martians unverified because the reported host differs. | Reported by reviewer |
 
 ## Vendor documentation and case studies
 
@@ -121,6 +125,15 @@ Three primary texts were directly checked: the abstract and introduction of Ghim
 | [Stripe idempotent requests](https://docs.stripe.com/api/idempotent_requests) | API-specific idempotency semantics; vendor documentation. | Reported by reviewer |
 | [Pact can-i-deploy](https://docs.pact.io/pact_broker/can_i_deploy) | Compatibility checks for deployment; tool documentation. | Reported by reviewer |
 | [Prisma expand-and-contract](https://www.prisma.io/dataguide/types/relational/expand-and-contract-pattern) | Staged relational data migration pattern; vendor guidance. | Reported by reviewer |
+| [Pyrefly: type checking agentic workflows](https://pyrefly.org/blog/type-checking-agentic-workflows/) | Type feedback timing and repository typing quality; vendor practitioner account. | Reported by reviewer |
+| [TypeScript 7.0](https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/), [project references](https://www.typescriptlang.org/docs/handbook/project-references.html) | Strict defaults, build performance and incremental projects; vendor documentation. | Reported by reviewer |
+| [Pyright configuration](https://github.com/microsoft/pyright/blob/main/docs/configuration.md), [mypy configuration](https://mypy.readthedocs.io/en/stable/config_file.html) | Path- or module-scoped typing configuration. | Reported by reviewer |
+| [Clippy](https://doc.rust-lang.org/stable/clippy/index.html) | Rust lint groups and compiler-adjacent checks. | Reported by reviewer |
+| [Ruff settings](https://docs.astral.sh/ruff/settings/), [ESLint CLI](https://eslint.org/docs/latest/use/command-line-interface), [Biome CLI](https://biomejs.dev/reference/cli/), [pyright CLI](https://github.com/microsoft/pyright/blob/main/docs/command-line.md) | Tool output and command-line configuration. | Reported by reviewer |
+| [Oxfmt editor setup](https://oxc.rs/docs/guide/usage/formatter/editors) | Formatter integration with editors. | Reported by reviewer |
+| [ESLint suppressions](https://eslint.org/docs/latest/use/suppress-violations), [Ruff unused noqa](https://docs.astral.sh/ruff/rules/unused-noqa/), [Biome suppressions](https://biomejs.dev/analyzer/suppressions/) | Suppression baselines and unused-suppression detection. | Reported by reviewer |
+| [dependency-cruiser rules](https://github.com/sverweij/dependency-cruiser/blob/main/doc/rules-reference.md), [import-linter layers](https://import-linter.readthedocs.io/en/stable/contract_types/layers/), [ArchUnit user guide](https://www.archunit.org/userguide) | Dependency and architecture rules across ecosystems. | Reported by reviewer |
+| [Buf breaking rules](https://buf.build/docs/breaking/rules/), [oasdiff breaking changes](https://github.com/oasdiff/oasdiff/blob/main/docs/BREAKING-CHANGES.md) | Protobuf and OpenAPI compatibility checks. | Reported by reviewer |
 
 ## Standards, operations and design references
 
@@ -145,6 +158,8 @@ Three primary texts were directly checked: the abstract and introduction of Ghim
 | [SEI Quality Attribute Workshops](https://www.sei.cmu.edu/library/quality-attribute-workshops-qaws-third-edition/) | Quality-attribute scenario method; third edition. | Reported by reviewer |
 | [Google SRE book contents](https://sre.google/sre-book/table-of-contents/), [cascading failures](https://sre.google/sre-book/addressing-cascading-failures/) | Data integrity, distributed systems and retry amplification; operational reference. | Reported by reviewer |
 | [ArchUnit](https://www.archunit.org/userguide/html/000_Index.html), [import-linter](https://import-linter.readthedocs.io/en/stable/contract_types/), [dependency-cruiser](https://github.com/sverweij/dependency-cruiser/blob/main/doc/cli.md) | Executable dependency constraints; tool documentation. | Reported by reviewer |
+| [arc42 introduction](https://docs.arc42.org/section-1/), [crosscutting concepts](https://docs.arc42.org/section-8/), [decisions](https://docs.arc42.org/section-9/), [quality requirements](https://docs.arc42.org/section-10/) | Placement of quality goals, practices, decisions and scenarios. | Reported by reviewer |
+| [Building Evolutionary Architectures](https://nealford.com/books/buildingevolutionaryarchitectures.html) | Definition of architectural fitness functions; Ford, Parsons and Kua. | Reported by reviewer |
 
 ## Practitioner writing
 

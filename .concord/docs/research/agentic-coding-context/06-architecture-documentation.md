@@ -18,6 +18,8 @@ For example, replace “The billing subsystem uses event-driven architecture” 
 
 **Judgment:** Use executable contracts for rules that must always hold; use on-demand prose to explain the intent and exceptions. Keep ADRs for consequential decisions, reference for navigation, always-loaded instructions for short task-independent guidance, and runbooks for operations. Enforced contracts need no prompt tokens, although the agent must still discover and run the relevant check. [OpenAI](https://openai.com/index/harness-engineering/) describes enforcing invariants rather than micromanaging implementation. [Diátaxis](https://diataxis.fr/) distinguishes types of documentation; [arc42](https://arc42.org/overview/) offers tailorable sections. [SRE on-call guidance](https://sre.google/workbook/on-call/) favors durable playbooks for operational response.
 
+**Judgment:** Map each must-hold architecture rule to its enforcing check and owner, or name the review owner when no executable check exists. See [static checks](13-static-checks.md) for arc42 placement and architectural fitness functions.
+
 ### Illustrative domain rewrite
 
 Before:

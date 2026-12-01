@@ -30,6 +30,8 @@ Run a focused test first, then lint or type checks and inspect the diff. **Measu
 
 **Judgment:** Run focused checks through hooks and return concise failures with a file, location and actionable text. A completion gate should report failures, not hide them. See [agent rules](09-agent-rules.md) for prose versus enforcement.
 
+**Judgment:** Separate fast edit-time diagnostics from the affected-package completion gate and whole-graph CI checks. See [static checks](13-static-checks.md) for setup, timing and suppression control.
+
 ## Which tools need harness wiring?
 
 There is no reliable universal “always used” set. Familiar file read, shell and edit tools are sensible defaults, not guarantees. **Measured:** A [study of sub-2B models](https://arxiv.org/abs/2609.07370) found only 5 of 1,000 raw responses directly parseable as JSON. [Bellam et al.](https://arxiv.org/abs/2610.33958) report that small models called semantic search less often when more tools competed. Evidence that models notice a tool's absence is thin: non-use does not directly test that counterfactual.
