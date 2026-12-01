@@ -21,7 +21,7 @@ Charcoal provides measurement tools that read the host's existing session histor
 
 ## Consequences
 
-The measures depend on what the host retains and on its history format. A missing, expired or unreadable history can limit what the tools can establish; the tools must not pretend those gaps are observations. Committed outputs and current state can support measures only where their contents provide relevant evidence.
+The measures depend on what the host retains and on its history format. A missing, expired or unreadable history limits what the tools can establish. Committed outputs and current state can support measures only where their contents provide relevant evidence.
 
 ## Rejected options
 

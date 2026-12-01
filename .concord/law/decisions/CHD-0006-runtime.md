@@ -17,7 +17,7 @@ The shared engine needs an implementation that users can build from the public r
 
 ## Decision
 
-Use TypeScript and the official MCP TypeScript SDK. The install route builds the server locally and obtains dependencies from npm. Require at least the Node version declared by the chosen SDK. The current published `@modelcontextprotocol/sdk` 1.32.2 [package metadata](https://registry.npmjs.org/@modelcontextprotocol%2fsdk/1.32.2) and its [package.json](https://github.com/modelcontextprotocol/typescript-sdk/blob/v1.x/package.json) declare `node: >=18`; the present minimum is Node 18.
+Use TypeScript and the official MCP TypeScript SDK's stable v2 line, the `@modelcontextprotocol/server` package, which [implements the 2026-07-28 MCP specification](https://github.com/modelcontextprotocol/typescript-sdk#readme). The v1 package `@modelcontextprotocol/sdk` is the maintenance line and will not support that specification. The install route builds the server locally and obtains dependencies from npm. Require at least the Node version declared by the chosen SDK. `@modelcontextprotocol/server` 2.4.0 [declares `node: >=20`](https://registry.npmjs.org/@modelcontextprotocol%2fserver/2.4.0); the present minimum is Node 20.
 
 ## Consequences
 

@@ -20,7 +20,7 @@ The planned hosts are Claude Code CLI and OpenCode v2 CLI. The goal is equivalen
 
 ## Installation
 
-Installation will use written instructions from this repository, optionally assisted by scripts, not a marketplace or package registry. It will require Node 18 or later; see the [runtime decision](.concord/law/decisions/CHD-0006-runtime.md).
+Installation will use written instructions from this repository, optionally assisted by scripts, not a marketplace or package registry. It will require Node 20 or later; see the [runtime decision](.concord/law/decisions/CHD-0006-runtime.md).
 
 ## Research
 
