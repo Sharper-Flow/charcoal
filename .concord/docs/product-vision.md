@@ -1,8 +1,8 @@
 # Charcoal product vision
 
-The operator's vision for Charcoal. Quoted text is the operator's own words; the rest is a draft awaiting operator approval.
+The operator's vision for Charcoal. Quoted text is the operator's own words; the rest is text the operator approved.
 
-**Status: draft, awaiting operator approval**
+**Status: approved by the operator on 2026-11-30, as written.**
 
 This document is guidance, not law. Product law lives under `.concord/law/`; none exists yet. Changing this vision is product direction and requires operator approval under [CD-0254](https://github.com/Sharper-Flow/concord/blob/main/.concord/law/decisions/CD-0254-product-vision-documents.md).
 
@@ -38,53 +38,53 @@ These entry points and host integrations are planned, not implemented. The form 
 
 ## Goals, with measures
 
-**Measures proposed by the agent; awaiting operator approval.**
+**The agent proposed these measures; the operator approved them on 2026-11-30.**
 
 ### A. Complete setup for an existing repository
 
 `/charcoal` should make the applicable agent-facing setup explicit and checkable for the repository and its stack.
 
-**Proposed measure:** After a run, an audit against a checklist derived from the research finds every applicable item present or explicitly declined by the user. Examples include a short instruction file, one `check` entry point, enforced hooks, an architecture map connecting rule to check to owner, a test strategy and a compaction note. The audit records why an item does not apply rather than silently omitting it.
+**Measure:** After a run, an audit against a checklist derived from the research finds every applicable item present or explicitly declined by the user. Examples include a short instruction file, one `check` entry point, enforced hooks, an architecture map connecting rule to check to owner, a test strategy and a compaction note. The audit records why an item does not apply rather than silently omitting it.
 
 ### B. Complete specification from ideas
 
 `/coal` should turn an idea into a specification and plan an implementation team can evaluate.
 
-**Proposed measure:** At handoff, no unresolved decision could materially change scope or behavior; every critical requirement has an observable acceptance check; and remaining unknowns are named with their impact. The [elicitation research](research/agentic-coding-context/11-elicitation-methods.md) treats this as a sufficiency judgment, not proof that every possible omission has been found.
+**Measure:** At handoff, no unresolved decision could materially change scope or behavior; every critical requirement has an observable acceptance check; and remaining unknowns are named with their impact. The [elicitation research](research/agentic-coding-context/11-elicitation-methods.md) treats this as a sufficiency judgment, not proof that every possible omission has been found.
 
 ### C. Refine the current conversation
 
 `/sear` should work from the subject the user and agent are already discussing.
 
-**Proposed measure:** The resulting specification meets the same completeness bar as goal B without restarting the conversation. Settled answers appear as decisions or requirements, not a transcript.
+**Measure:** The resulting specification meets the same completeness bar as goal B without restarting the conversation. Settled answers appear as decisions or requirements, not a transcript.
 
 ### D. Evidence-based methods
 
 Charcoal's recommendations should have a traceable reason, and its research and methods should not drift apart.
 
-**Proposed measure:** Every recommendation Charcoal applies traces to a research document. When a method and the research disagree, the relevant method or research is changed to resolve the disagreement.
+**Measure:** Every recommendation Charcoal applies traces to a research document. When a method and the research disagree, the relevant method or research is changed to resolve the disagreement.
 
 ### E. Respect senior engineers' time and judgment
 
 Charcoal should investigate repository facts itself and ask for decisions evidence cannot settle. Its questions should offer a recommended answer without treating that recommendation as the user's decision.
 
-**Proposed measure:** Spot checks of sessions find no question the repository could have answered. Questions that require a decision include a recommendation. The [research and elicitation loop](research/agentic-coding-context/08-research-and-elicitation-loops.md) describes the distinction between investigation and user intent.
+**Measure:** Spot checks of sessions find no question the repository could have answered. Questions that require a decision include a recommendation. The [research and elicitation loop](research/agentic-coding-context/08-research-and-elicitation-loops.md) describes the distinction between investigation and user intent.
 
 ### F. Two hosts, one behavior
 
 The same user intent should not require a different product outcome because of the host.
 
-**Proposed measure:** Each planned command produces equivalent outputs on Claude Code CLI and OpenCode v2 CLI for the same input.
+**Measure:** Each planned command produces equivalent outputs on Claude Code CLI and OpenCode v2 CLI for the same input.
 
 ### G. Living research
 
 Research remains part of the product's source and can be refined as evidence changes.
 
-**Proposed measure:** The research documents stay in the repository. A Charcoal method change that relies on new evidence updates the research set in the same change.
+**Measure:** The research documents stay in the repository. A Charcoal method change that relies on new evidence updates the research set in the same change.
 
 ## Non-goals
 
-**Proposed; awaiting operator approval.**
+**The agent proposed these non-goals; the operator approved them on 2026-11-30.**
 
 - Charcoal is not an implementation agent that writes the application's code.
 - Charcoal does not replace the team's planning system or Concord workflow.

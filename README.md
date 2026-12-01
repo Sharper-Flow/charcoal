@@ -24,8 +24,8 @@ The [agentic coding context research](.concord/docs/research/agentic-coding-cont
 
 ## Product direction
 
-The [product vision](.concord/docs/product-vision.md) describes the intended audience, goals and proposed measures. It is a draft awaiting operator approval, not a description of implemented features.
+The [product vision](.concord/docs/product-vision.md) describes the intended audience, goals and proposed measures. It is the approved direction, not a description of implemented features.
 
 ## Repository layout
 
-`.concord/docs/` is the Product knowledge home. It currently contains the research, the domain registry and the draft vision.
+`.concord/docs/` is the Product knowledge home. It currently contains the research, the domain registry and the vision.
