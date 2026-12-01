@@ -18,6 +18,10 @@ These are planned entry points, not commands to run today. The intended output d
 
 The planned hosts are Claude Code CLI and OpenCode v2 CLI. The goal is equivalent behavior across both, not a separate product for each host.
 
+## Installation
+
+Installation will use written instructions from this repository, optionally assisted by scripts, not a marketplace or package registry. It will require Node 20 or later; see the [runtime decision](.concord/law/decisions/CHD-0006-runtime.md).
+
 ## Research
 
 The [agentic coding context research](.concord/docs/research/agentic-coding-context/README.md) is the evidence base for Charcoal's methods. It covers the work of preparing an agent, a repository and a specification, and records the strength and limits of its evidence. The research is intended to ship in this repository and be maintained alongside the code.
@@ -37,4 +41,8 @@ The [product vision](.concord/docs/product-vision.md) describes the intended aud
 
 ## Repository layout
 
-`.concord/` is the Product knowledge home. `.concord/docs/` holds the research, the domain registry and the vision; `.concord/law/` holds Product law.
+`.concord/` is the Product knowledge home. `.concord/docs/` holds the research, the domain registry and the vision; `.concord/law/` holds Product law. Architecture decisions are in [`.concord/law/decisions/`](.concord/law/decisions/).
+
+## Licence
+
+Charcoal is dedicated to the public domain under the [Unlicense](LICENSE).
