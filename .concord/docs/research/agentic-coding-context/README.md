@@ -15,6 +15,7 @@
 - [Agent rules](09-agent-rules.md): Which standing rules prevent costly failures, and which waste attention?
 - [Agent tooling](10-agent-tooling.md): Which tools improve agent results, and which must the harness force?
 - [Elicitation methods](11-elicitation-methods.md): Which interviewing skills and loops build good requirements and acceptance criteria?
+- [Constraints by role](12-constraints-by-role.md): Which constraints should planning agents weigh, and which must implementation agents see at the point of change?
 - [Sources](sources.md): Source scope and verification status.
 
 ## Evidence strength

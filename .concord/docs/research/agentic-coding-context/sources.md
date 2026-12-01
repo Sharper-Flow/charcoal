@@ -59,6 +59,14 @@ Three primary texts were directly checked: the abstract and introduction of Ghim
 | [Eckhardt et al.](https://www.computer.org/csdl/proceedings-article/re/2016/4121a046/12OmNxH9XfB) | Incompleteness of industrial performance requirements; IEEE RE 2016. | Reported by reviewer |
 | [Robiolo et al.](https://arxiv.org/abs/1909.12716) | Documentation of quality requirements among 398 survey responses; 2019. | Reported by reviewer |
 | [MAST](https://arxiv.org/abs/2503.13657) | Multi-agent failure modes, including termination and verification; NeurIPS 2025. | Reported by reviewer |
+| [Dhar et al.](https://arxiv.org/abs/2403.01709) | LLM-generated architectural design decisions; 2024. | Reported by reviewer |
+| [Su et al.](https://arxiv.org/abs/2602.07609) | ADR violation detection across 980 ADRs and 109 repositories; 2026. | Reported by reviewer |
+| [Cervantes et al.](https://arxiv.org/abs/2506.22688) | LLM-assisted Attribute-Driven Design, structured iteration and human review; 2025 preprint. | Reported by reviewer |
+| [Li et al., Learning to Commit](https://arxiv.org/abs/2603.26664) | Agent PR rejection reasons, including conventions and duplicated functionality. | Reported by reviewer |
+| [Sun et al.](https://arxiv.org/abs/2608.24569) | Constraint compression and retention of binding force, status and ownership. | Reported by reviewer |
+| [DevIntent](https://arxiv.org/abs/2608.07614) | Hidden-constraint violations among solutions passing stated tests; Haing et al., 2026. | Reported by reviewer |
+| [Irion et al.](https://arxiv.org/abs/2605.04973) | Tool awareness of infrastructure and organizational constraints; 2026. | Reported by reviewer |
+| [Tsuchida et al.](https://arxiv.org/abs/2611.04367) | Policy compliance across models, harnesses and wording; 2026. | Reported by reviewer |
 
 ## Vendor documentation and case studies
 
@@ -109,6 +117,10 @@ Three primary texts were directly checked: the abstract and introduction of Ghim
 | [Google Cloud architecture decision records](https://docs.cloud.google.com/architecture/architecture-decision-records) | Architectural decision records and their context; vendor guidance. | Reported by reviewer |
 | [Spec Kit clarify checklist](https://github.com/github/spec-kit/blob/main/templates/commands/clarify.md) | Failure states, data lifecycle, integrations, operational limits and completion signals. | Reported by reviewer |
 | [AWS OPS01-BP06](https://docs.aws.amazon.com/wellarchitected/latest/operational-excellence-pillar/ops_priorities_eval_tradeoffs.html) | Operational trade-offs and priorities; vendor guidance. | Reported by reviewer |
+| [AWS Well-Architected Framework](https://docs.aws.amazon.com/wellarchitected/latest/framework/welcome.html) | Security, reliability and cost pillars; vendor guidance. | Reported by reviewer |
+| [Stripe idempotent requests](https://docs.stripe.com/api/idempotent_requests) | API-specific idempotency semantics; vendor documentation. | Reported by reviewer |
+| [Pact can-i-deploy](https://docs.pact.io/pact_broker/can_i_deploy) | Compatibility checks for deployment; tool documentation. | Reported by reviewer |
+| [Prisma expand-and-contract](https://www.prisma.io/dataguide/types/relational/expand-and-contract-pattern) | Staged relational data migration pattern; vendor guidance. | Reported by reviewer |
 
 ## Standards, operations and design references
 
@@ -129,6 +141,10 @@ Three primary texts were directly checked: the abstract and introduction of Ghim
 | [Microsoft secure design](https://learn.microsoft.com/en-us/azure/security/develop/secure-design), [SDL threat modeling](https://www.microsoft.com/en-us/securityengineering/sdl/threatmodeling) | Secure design and threat modeling; vendor guidance. | Reported by reviewer |
 | [AWS decision doors](https://aws.amazon.com/blogs/enterprise-strategy/mental-models-for-your-digital-transformation/), [trade-offs](https://docs.aws.amazon.com/wellarchitected/latest/framework/ops_priorities_eval_tradeoffs.html) | Reversible versus hard-to-reverse decisions and operational trade-offs; vendor guidance. | Reported by reviewer |
 | [EARS](https://ieeexplore.ieee.org/document/5328509) | Structured syntax for system requirements. | Reported by reviewer |
+| [arc42 quality requirements](https://docs.arc42.org/section-10/) | Specific, measurable quality scenarios as acceptance criteria. | Reported by reviewer |
+| [SEI Quality Attribute Workshops](https://www.sei.cmu.edu/library/quality-attribute-workshops-qaws-third-edition/) | Quality-attribute scenario method; third edition. | Reported by reviewer |
+| [Google SRE book contents](https://sre.google/sre-book/table-of-contents/), [cascading failures](https://sre.google/sre-book/addressing-cascading-failures/) | Data integrity, distributed systems and retry amplification; operational reference. | Reported by reviewer |
+| [ArchUnit](https://www.archunit.org/userguide/html/000_Index.html), [import-linter](https://import-linter.readthedocs.io/en/stable/contract_types/), [dependency-cruiser](https://github.com/sverweij/dependency-cruiser/blob/main/doc/cli.md) | Executable dependency constraints; tool documentation. | Reported by reviewer |
 
 ## Practitioner writing
 
