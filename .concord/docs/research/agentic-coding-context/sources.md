@@ -38,6 +38,22 @@ Three primary texts were directly checked: the abstract and introduction of Ghim
 | [REALM](https://arxiv.org/abs/2607.27250) | Context-file outcomes; 288 runs, 17 tasks, three repositories, two agents; correctness did not move. | Reported by reviewer |
 | [Chatlatanagulchai et al.](https://arxiv.org/abs/2511.12884) | Content categories across 2,303 context files. | Reported by reviewer |
 | [Mohsenimofidi et al.](https://arxiv.org/abs/2510.21413) | Context-file structure and mean lengths across 466 projects. | Reported by reviewer |
+| [Zhao et al.](https://arxiv.org/abs/2610.32131) | Coding harness effects across three lightweight models and six harnesses; October 2026. | Reported by reviewer |
+| [Ambig-SWE](https://arxiv.org/abs/2502.13069) | Underspecification detection and interaction across models. | Reported by reviewer |
+| [Agentless](https://arxiv.org/abs/2407.01489) | Repository localization at line, function and file levels on SWE-bench Lite. | Reported by reviewer |
+| [AutoCodeRover](https://arxiv.org/abs/2404.05427) | AST-backed code search and SWE-bench Lite resolution. | Reported by reviewer |
+| [RepoGraph](https://arxiv.org/abs/2410.14684) | Repository graph representations and coding-agent performance. | Reported by reviewer |
+| [Fan et al.](https://arxiv.org/abs/2609.20804) | Planning, cost and accuracy across models of differing strengths. | Reported by reviewer |
+| [SWE-agent](https://arxiv.org/html/2405.15793) | Interface ablations, edit feedback and resolution on SWE-bench Lite. | Reported by reviewer |
+| [To Run or Not to Run](https://arxiv.org/abs/2606.26978) | Validation behavior of a Qwen2.5-Coder-32B agent in failing cases. | Reported by reviewer |
+| [Agent validation and developer tests](https://arxiv.org/abs/2503.15223) | Patches passing agent-run validation but failing developer tests. | Reported by reviewer |
+| [Sub-2B model tool responses](https://arxiv.org/abs/2609.07370) | JSON parseability of responses from models below 2B parameters. | Reported by reviewer |
+| [Bellam et al.](https://arxiv.org/abs/2610.33958) | Tool competition and semantic-search use by smaller models. | Reported by reviewer |
+| [LongFuncEval](https://arxiv.org/abs/2505.10570) | Function-selection accuracy as the number of functions grows. | Reported by reviewer |
+| [Explicit behavioral obligations](https://arxiv.org/pdf/2611.20195) | Requirements content, structure and hidden-test failures; ICSE 2026-accepted study. | Reported by reviewer |
+| [CLARITI](https://arxiv.org/abs/2604.14624) | Clarification efficiency and resolution rate, including an 8B model and GPT-5. | Reported by reviewer |
+| [Prism](https://arxiv.org/abs/2601.08653) | Question batching and dependency ordering for web-intent clarification. | Reported by reviewer |
+| [ClarifyCodeBench](https://arxiv.org/abs/2607.00711) | Coding-model clarification and effects of accumulated ambiguity. | Reported by reviewer |
 
 ## Vendor documentation and case studies
 
@@ -76,6 +92,13 @@ Three primary texts were directly checked: the abstract and introduction of Ghim
 | [Cognition, multi-agent context](https://cognition.ai/blog/dont-build-multi-agents) | Context and multi-agent coordination; vendor practitioner account. | Reported by reviewer |
 | [Basis monorepo](https://www.getbasis.ai/blogs/how-we-made-our-monorepo-ergonomic-for-agents) | More than 100 nested agent instruction files; one company case study. | Reported by reviewer |
 | [LinkedIn data governance](https://www.linkedin.com/blog/engineering/data-management/shifting-left-on-governance-datahub-and-schema-annotations) | Schema ownership metadata and build checks; company case study. | Reported by reviewer |
+| [Claude Code tools reference](https://code.claude.com/docs/en/tools-reference) | AskUserQuestion and other available tools; product documentation. | Reported by reviewer |
+| [Claude Code hooks](https://code.claude.com/docs/en/hooks-guide) | Deterministic hooks for lifecycle events; product documentation. | Reported by reviewer |
+| [Codex prompting guide](https://developers.openai.com/cookbook/examples/gpt-5/codex_prompting_guide) | Model-compatible patch and shell tools and custom-tool tuning; vendor guidance. | Reported by reviewer |
+| [Anthropic tool design](https://www.anthropic.com/engineering/writing-tools-for-agents) | Minimal tool sets, tool descriptions and useful feedback; 11 September 2025. | Reported by reviewer |
+| [Anthropic code execution with MCP](https://www.anthropic.com/engineering/code-execution-with-mcp) | Progressive tool disclosure and token use in an MCP example; 4 November 2025. | Reported by reviewer |
+| [Spec Kit clarify](https://raw.githubusercontent.com/github/spec-kit/main/templates/commands/clarify.md) | Ambiguity checklist, question budget and specification updates; project command template. | Reported by reviewer |
+| [Kiro requirements-first](https://kiro.dev/docs/specs/feature-specs/requirements-first/) | Requirements and EARS-style acceptance criteria; vendor documentation. | Reported by reviewer |
 
 ## Standards, operations and design references
 
@@ -95,6 +118,7 @@ Three primary texts were directly checked: the abstract and introduction of Ghim
 | [GitLab multi-version compatibility](https://docs.gitlab.com/development/multi_version_compatibility/), [avoiding downtime](https://docs.gitlab.com/development/database/avoiding_downtime_in_migrations/), [migration style](https://docs.gitlab.com/development/migration_style_guide/) | Staged compatibility and migration practices; GitLab-specific engineering guidance. | Reported by reviewer |
 | [Microsoft secure design](https://learn.microsoft.com/en-us/azure/security/develop/secure-design), [SDL threat modeling](https://www.microsoft.com/en-us/securityengineering/sdl/threatmodeling) | Secure design and threat modeling; vendor guidance. | Reported by reviewer |
 | [AWS decision doors](https://aws.amazon.com/blogs/enterprise-strategy/mental-models-for-your-digital-transformation/), [trade-offs](https://docs.aws.amazon.com/wellarchitected/latest/framework/ops_priorities_eval_tradeoffs.html) | Reversible versus hard-to-reverse decisions and operational trade-offs; vendor guidance. | Reported by reviewer |
+| [EARS](https://ieeexplore.ieee.org/document/5328509) | Structured syntax for system requirements. | Reported by reviewer |
 
 ## Practitioner writing
 
@@ -111,6 +135,11 @@ Three primary texts were directly checked: the abstract and introduction of Ghim
 | [Nygard ADRs](https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions) | Short records made as consequential decisions occur; practitioner guidance. | Reported by reviewer |
 | [Cockburn walking skeleton](https://codeclimate.com/legacy/kickstart-your-next-project-with-a-walking-skeleton), [Fowler product mode](https://martinfowler.com/articles/programs-in-product-mode.html) | Tested integration skeleton and product-mode software; practitioner guidance. | Reported by reviewer |
 | [matklad architecture guide](https://matklad.github.io/2021/02/06/ARCHITECTURE.md.html), [rust-analyzer architecture](https://github.com/rust-analyzer/rust-analyzer/blob/d7c99931d05e3723d878bea5dc26766791fa4e69/docs/dev/architecture.md) | Non-obvious invariants and an example architecture reference; practitioner guidance and project document. | Reported by reviewer |
+| [LSP-for-LLMs report](https://github.com/ianbarber/lsps-for-llms/blob/main/REPORT.md) | Small seeded-defect experiment on LSP use and type-checker feedback. | Reported by reviewer |
+| [grill-me](https://raw.githubusercontent.com/mattpocock/skills/main/skills/productivity/grill-me/SKILL.md), [grilling](https://raw.githubusercontent.com/mattpocock/skills/main/skills/productivity/grilling/SKILL.md), [changelog](https://raw.githubusercontent.com/mattpocock/skills/main/CHANGELOG.md) | Interview launcher, dependency-aware questioning and changes in questioning mechanics. | Reported by reviewer |
+| [to-spec workflow](https://github.com/mattpocock/skills/blob/main/docs/engineering/to-spec.md), [to-spec skill](https://raw.githubusercontent.com/mattpocock/skills/main/skills/engineering/to-spec/SKILL.md) | Clarification-to-delivery sequence and specification synthesis. | Reported by reviewer |
+| [Superpowers brainstorming](https://github.com/obra/superpowers/blob/main/skills/brainstorming/SKILL.md) | Project orientation, sequential questions and solution proposals; practitioner skill. | Reported by reviewer |
+| [Example Mapping](https://medium.com/@mattwynne/introducing-example-mapping-42ccd15f8adf) | Time-boxed story, rules, examples and questions; Matt Wynne, 2015. | Reported by reviewer |
 
 ## Gaps and uncertainty
 

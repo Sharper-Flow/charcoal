@@ -13,7 +13,8 @@
 - `07-planning-decisions.md` — in progress: planning and decision-making.
 - [Research and elicitation loops](08-research-and-elicitation-loops.md): When should an agent inspect, ask, research and implement?
 - [Agent rules](09-agent-rules.md): Which standing rules prevent costly failures, and which waste attention?
-- `10-agent-tooling.md` — in progress: agent tooling.
+- [Agent tooling](10-agent-tooling.md): Which tools improve agent results, and which must the harness force?
+- [Elicitation methods](11-elicitation-methods.md): Which interviewing skills and loops build good requirements and acceptance criteria?
 - [Sources](sources.md): Source scope and verification status.
 
 ## Evidence strength
