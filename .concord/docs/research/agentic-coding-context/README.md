@@ -22,6 +22,7 @@
 - [Repository structure](05-repository-structure.md): Where should instructions, skills, tools, contracts and reference material live?
 - [Architecture documentation](06-architecture-documentation.md): What helps an agent change a system safely, and when should writing stop?
 - [Constraints by role](12-constraints-by-role.md): Which constraints should planning agents weigh, and which must implementation agents see at the point of change?
+- [Plans versus durable docs](14-plans-versus-durable-docs.md): What belongs only in an implementation plan, and what belongs in the repository's architecture docs?
 
 ### Rules and tooling
 

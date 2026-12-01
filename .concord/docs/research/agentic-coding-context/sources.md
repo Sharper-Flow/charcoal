@@ -79,7 +79,7 @@
 | [Anthropic Haiku 5.5 prompting](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-haiku-5-5) | Verification instructions, token cost and handback behavior; vendor guidance for Haiku 5.5. | Reported by reviewer |
 | [Anthropic prompting](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices) | Roles and clear instructions; vendor guidance, model scope not specified. | Reported by reviewer |
 | [Anthropic context engineering](https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents) | Focused context and representative examples; vendor guidance. | Reported by reviewer |
-| [Anthropic long-running harnesses](https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents) | Incomplete end-to-end checks and harness methods; includes Opus 4.5 experiments. | Reported by reviewer |
+| [Anthropic long-running harnesses](https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents), [research page](https://www.anthropic.com/research/effective-harnesses-for-long-running-agents) | Incomplete end-to-end checks, feature status and progress notes; includes Opus 4.5 experiments; 26 November 2025. | Reported by reviewer |
 | [Anthropic Claude Code advice, April 2025](https://www.anthropic.com/research/claude-code-best-practices) | Recommends emphasis in instructions; vendor practice. | Reported by reviewer |
 | [Anthropic system prompts](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/system-prompts) | Warns strong prompting can produce excessive tool or skill use; Opus 4.5/4.6. | Reported by reviewer |
 | [Claude Code memory](https://code.claude.com/docs/en/memory), [effective instructions](https://code.claude.com/docs/en/memory#write-effective-instructions) | Instruction loading, conflicts, imports, compaction and concise instructions; client-version dependent. | Reported by reviewer |
@@ -93,10 +93,10 @@
 | [Codex AGENTS.md](https://developers.openai.com/codex/guides/agents-md), [agent configuration](https://learn.chatgpt.com/docs/agent-configuration/agents-md), [prompting](https://learn.chatgpt.com/docs/prompting) | Scoped instructions, checks, context limits and task prompts; version-specific vendor documentation. | Reported by reviewer |
 | [Codex agent configuration: AGENTS.md](https://developers.openai.com/codex/agent-configuration/agents-md) | Concrete command-shaped instructions and formatting checks in CI; vendor guidance. | Reported by reviewer |
 | [Codex goals](https://developers.openai.com/cookbook/examples/codex/using_goals_in_codex), [skills](https://learn.chatgpt.com/docs/build-skills), [tool design](https://developers.openai.com/plugins/plan/tools) | Goals, skills and tool boundaries; vendor guidance. | Reported by reviewer |
-| [OpenAI harness engineering](https://openai.com/index/harness-engineering/) | Repository knowledge, executable invariants and documentation maintenance; vendor case study, not general proof. | Reported by reviewer |
+| [OpenAI harness engineering](https://openai.com/index/harness-engineering/) | Repository knowledge, executable invariants, design docs and active/completed execution plans; 11 February 2026 vendor case study, not general proof. | Reported by reviewer |
 | [GitHub Spec Kit](https://github.com/github/spec-kit), [template](https://raw.githubusercontent.com/github/spec-kit/main/templates/spec-template.md), [introduction](https://github.blog/ai-and-ml/generative-ai/spec-driven-development-with-ai-get-started-with-a-new-open-source-toolkit/) | Separates requirements from technical planning; project documentation and vendor guidance. | Reported by reviewer |
 | [Kiro feature specs](https://kiro.dev/docs/specs/feature-specs/), [technical design first](https://kiro.dev/docs/specs/feature-specs/tech-design-first/), [steering](https://kiro.dev/docs/steering/) | Requirements-first and design-first paths and persistent project context; vendor guidance. | Reported by reviewer |
-| [Kiro specs](https://kiro.dev/docs/specs/) | Requirements, design and tasks as distinct artifacts; vendor guidance. | Reported by reviewer |
+| [Kiro specs](https://kiro.dev/docs/specs/), [plan mode](https://kiro.dev/docs/specs/plan.md) | Persistent feature specs and conversational plan mode; vendor guidance. | Reported by reviewer |
 | [Devin instructions](https://docs.devin.ai/essential-guidelines/instructing-devin-effectively.md) | Useful context, paths and constraints; vendor guidance. | Reported by reviewer |
 | [Amp prompting](https://ampcode.com/docs/prompting), [Amp AGENTS.md](https://ampcode.com/docs/customize/agents-md) | Paths, verification and standing instructions; vendor guidance. The prompting page rendered and supports the cited claims; the AGENTS.md page was not rechecked. | Primary text read (prompting page) |
 | [Cursor agent practices](https://cursor.com/blog/agent-best-practices#using-plan-mode) | Plan mode; vendor guidance. The page rendered Cursor content on 30 November 2026. | Primary text read |
@@ -132,6 +132,10 @@
 | [ESLint suppressions](https://eslint.org/docs/latest/use/suppress-violations), [Ruff unused noqa](https://docs.astral.sh/ruff/rules/unused-noqa/), [Biome suppressions](https://biomejs.dev/analyzer/suppressions/) | Suppression baselines and unused-suppression detection. | Reported by reviewer |
 | [dependency-cruiser rules](https://github.com/sverweij/dependency-cruiser/blob/main/doc/rules-reference.md), [import-linter layers](https://import-linter.readthedocs.io/en/stable/contract_types/layers/), [ArchUnit user guide](https://www.archunit.org/userguide) | Dependency and architecture rules across ecosystems. | Reported by reviewer |
 | [Buf breaking rules](https://buf.build/docs/breaking/rules/), [oasdiff breaking changes](https://github.com/oasdiff/oasdiff/blob/main/docs/BREAKING-CHANGES.md) | Protobuf and OpenAPI compatibility checks. | Reported by reviewer |
+| [Spec Kit persisting specs](https://github.github.io/spec-kit/how-to/persisting-specs.html) | Feature artifact persistence and Living-Spec approach. | Reported by reviewer |
+| [Codex ExecPlan](https://developers.openai.com/cookbook/articles/codex_exec_plans) | Self-contained living plan, progress, decisions and validation; archived recipe. | Reported by reviewer |
+| [Cline Memory Bank](https://docs.cline.bot/best-practices/memory-bank) | Persistent project context, active context and progress; community instructions. | Reported by reviewer |
+| [Claude Code permission modes](https://code.claude.com/docs/en/permission-modes.md) | Read-only plan mode; product documentation. | Reported by reviewer |
 
 ## Standards, operations and design references
 
@@ -143,7 +147,7 @@
 | [DDD Reference](https://www.domainlanguage.com/wp-content/uploads/2016/05/DDD_Reference_2015-03.pdf) | Shared language and bounded contexts; design reference. | Reported by reviewer |
 | [Design by Contract](https://se.inf.ethz.ch/~meyer/publications/computer/contract.pdf) | Interface obligations; design reference. | Reported by reviewer |
 | [DORA loose coupling](https://dora.dev/capabilities/loosely-coupled-architecture/) | Architecture and independent change; research/practice guidance. | Reported by reviewer |
-| [arc42](https://arc42.org/overview/), [C4 diagrams](https://c4model.com/diagrams), [Diátaxis](https://diataxis.fr/) | Tailorable architecture sections, useful diagram levels and documentation types. | Reported by reviewer |
+| [arc42](https://arc42.org/overview/), [ADR tips](https://docs.arc42.org/tips/9-9/), [C4 diagrams](https://c4model.com/diagrams), [C4 FAQ](https://c4model.com/faq), [tooling](https://c4model.com/tooling), [Diátaxis reference](https://diataxis.fr/reference/) and [how-to](https://diataxis.fr/how-to-guides/) | Architecture sections and decisions, diagram views and tooling, and reference versus task-oriented documentation. | Reported by reviewer |
 | [Shape Up pitch](https://basecamp.com/shapeup/1.5-chapter-06), [vertical integration](https://basecamp.com/shapeup/3.2-chapter-11) | Problem, appetite, no-gos and vertical slices; practitioner method. | Reported by reviewer |
 | [Google SRE data integrity](https://sre.google/sre-book/data-integrity/), [launch checklist](https://sre.google/sre-book/launch-checklist/) | Recovery and launch dependencies; SRE operational guidance. | Reported by reviewer |
 | [SRE workbook service levels](https://sre.google/workbook/how-sre-relates/), [on-call](https://sre.google/workbook/on-call/) | Service-level objectives and operational playbooks; SRE guidance. | Reported by reviewer |
@@ -158,6 +162,8 @@
 | [ArchUnit](https://www.archunit.org/userguide/html/000_Index.html), [import-linter](https://import-linter.readthedocs.io/en/stable/contract_types/), [dependency-cruiser](https://github.com/sverweij/dependency-cruiser/blob/main/doc/cli.md) | Executable dependency constraints; tool documentation. | Reported by reviewer |
 | [arc42 introduction](https://docs.arc42.org/section-1/), [crosscutting concepts](https://docs.arc42.org/section-8/), [decisions](https://docs.arc42.org/section-9/), [quality requirements](https://docs.arc42.org/section-10/) | Placement of quality goals, practices, decisions and scenarios. | Reported by reviewer |
 | [Building Evolutionary Architectures](https://nealford.com/books/buildingevolutionaryarchitectures.html) | Definition of architectural fitness functions; Ford, Parsons and Kua. | Reported by reviewer |
+| [Google reviewer guide](https://google.github.io/eng-practices/review/reviewer/looking-for.html) | Reviewing related documentation updates; 2022 snapshot. | Reported by reviewer |
+| [Write the Docs: docs as code](https://www.writethedocs.org/guide/docs-as-code/) | Versioning and reviewing documentation alongside code. | Reported by reviewer |
 
 ## Practitioner writing
 
@@ -180,6 +186,7 @@
 | [Superpowers brainstorming](https://github.com/obra/superpowers/blob/main/skills/brainstorming/SKILL.md) | Project orientation, sequential questions and solution proposals; practitioner skill. | Reported by reviewer |
 | [Example Mapping](https://medium.com/@mattwynne/introducing-example-mapping-42ccd15f8adf) | Time-boxed story, rules, examples and questions; Matt Wynne, 2015. | Reported by reviewer |
 | [Shape Up appetite](https://basecamp.com/shapeup/1.2-chapter-03) | Setting an appetite for work before shaping a solution; practitioner method. | Reported by reviewer |
+| [Martraire, Living Documentation, chapter 9](https://www.oreilly.com/library/view/living-documentation-continuous/9780134689418/ch09.xhtml) | Stable versus fast-changing knowledge; practitioner guidance. | Reported by reviewer |
 
 ## Gaps and uncertainty
 
