@@ -29,6 +29,7 @@
 - [Agent rules](09-agent-rules.md): Which standing rules prevent costly failures, and which waste attention?
 - [Agent tooling](10-agent-tooling.md): Which tools improve agent results, and which must the harness force?
 - [Static checks](13-static-checks.md): How should type, lint, formatting and architecture checks give agents useful feedback?
+- [Test strategy](15-test-strategy.md): Where should test requirements live, who writes which tests, and which methods fit agent teams?
 
 - [Sources](sources.md): Source scope and verification status.
 

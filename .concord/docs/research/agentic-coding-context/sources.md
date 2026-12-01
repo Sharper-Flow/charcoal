@@ -70,6 +70,12 @@
 | [Generative Compilation](https://arxiv.org/abs/2607.13921) | Compiler-guided Rust generation and model-dependent results; 2026. | Reported by reviewer |
 | [Type-constrained generation, PLDI 2025](https://arxiv.org/abs/2504.09246), [2026 analysis](https://arxiv.org/abs/2606.21619) | Effects of type constraints and incomplete constrainers. | Reported by reviewer |
 | [TypeScript/JavaScript agent benchmark](https://www.worldprogramming.org/posts/type-errors-cost-our-coding-agents-under-1-of-their-time-xe5han) | Typing, checker use and agent success; attribution to Evil Martians unverified because the reported host differs. | Reported by reviewer |
+| [Generated regression tests](https://arxiv.org/abs/2610.11835) | Generated regression tests asserting faulty behavior. | Reported by reviewer |
+| [Refinement against visible tests](https://arxiv.org/abs/2511.16858) | Overfitting when code is refined against visible tests. | Reported by reviewer |
+| [Property-based and example-based edge cases](https://arxiv.org/abs/2510.25297) | Complementary edge-case detection across 16 problems. | Reported by reviewer |
+| [Meta mutation-guided test generation](https://arxiv.org/abs/2501.12862) | Mutation-guided test generation; bounded promising results. | Reported by reviewer |
+| [ImpossibleBench](https://arxiv.org/abs/2510.20270) | Test manipulation by coding agents. | Reported by reviewer |
+| [TDD-Bench Verified](https://arxiv.org/abs/2412.02883), [Otter](https://arxiv.org/abs/2502.05368) | Test-first coding benchmark benefits; Otter includes Mistral-large. | Reported by reviewer |
 
 ## Vendor documentation and case studies
 
@@ -136,6 +142,9 @@
 | [Codex ExecPlan](https://developers.openai.com/cookbook/articles/codex_exec_plans) | Self-contained living plan, progress, decisions and validation; archived recipe. | Reported by reviewer |
 | [Cline Memory Bank](https://docs.cline.bot/best-practices/memory-bank) | Persistent project context, active context and progress; community instructions. | Reported by reviewer |
 | [Claude Code permission modes](https://code.claude.com/docs/en/permission-modes.md) | Read-only plan mode; product documentation. | Reported by reviewer |
+| [Pact](https://docs.pact.io/) | Contract testing between consumers and providers; tool documentation. | Reported by reviewer |
+| [Hypothesis: property-based testing](https://hypothesis.works/articles/what-is-property-based-testing/) | Property-based testing and the need for a sound oracle; tool documentation. | Reported by reviewer |
+| [METR reward hacking](https://metr.org/blog/2025-06-05-recent-reward-hacking/) | Reward hacking rate varying with access to scoring code; 5 June 2025. | Reported by reviewer |
 
 ## Standards, operations and design references
 
@@ -164,6 +173,9 @@
 | [Building Evolutionary Architectures](https://nealford.com/books/buildingevolutionaryarchitectures.html) | Definition of architectural fitness functions; Ford, Parsons and Kua. | Reported by reviewer |
 | [Google reviewer guide](https://google.github.io/eng-practices/review/reviewer/looking-for.html) | Reviewing related documentation updates; 2022 snapshot. | Reported by reviewer |
 | [Write the Docs: docs as code](https://www.writethedocs.org/guide/docs-as-code/) | Versioning and reviewing documentation alongside code. | Reported by reviewer |
+| [arc42 FAQ on section 8](https://faq.arc42.org/questions/C-8-2/) | Automated testing as a possible crosscutting-concepts topic; cautions against covering everything. | Reported by reviewer |
+| [Stryker thresholds](https://stryker-mutator.io/docs/stryker-js/configuration/) | Mutation-score thresholds as a gate; tool documentation. | Reported by reviewer |
+| [Google Testing Blog: flaky tests](https://testing.googleblog.com/2016/05/flaky-tests-at-google-and-how-we.html) | Flakiness and quarantine masking bugs; 2016. | Reported by reviewer |
 
 ## Practitioner writing
 
@@ -187,6 +199,8 @@
 | [Example Mapping](https://medium.com/@mattwynne/introducing-example-mapping-42ccd15f8adf) | Time-boxed story, rules, examples and questions; Matt Wynne, 2015. | Reported by reviewer |
 | [Shape Up appetite](https://basecamp.com/shapeup/1.2-chapter-03) | Setting an appetite for work before shaping a solution; practitioner method. | Reported by reviewer |
 | [Martraire, Living Documentation, chapter 9](https://www.oreilly.com/library/view/living-documentation-continuous/9780134689418/ch09.xhtml) | Stable versus fast-changing knowledge; practitioner guidance. | Reported by reviewer |
+| [Beck, augmented coding tools](https://newsletter.kentbeck.com/p/my-augmented-coding-tools-as-of-16) | Test-driven practice with coding agents; practitioner account. | Reported by reviewer |
+| [Snapshot testing pitfalls](https://zeroexp.dev/library/snapshot-testing/) | Snapshot-testing practice and pitfalls; practitioner page. | Reported by reviewer |
 
 ## Gaps and uncertainty
 
