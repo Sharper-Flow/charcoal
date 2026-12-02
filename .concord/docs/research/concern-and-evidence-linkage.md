@@ -9,9 +9,12 @@ into every session. This is a proposal, not accepted behavior.
 
 [Charcoal's earlier measurement](charcoal-tool-surface.md#context-cost-and-host-behavior)
 found 23 MCP tools and 11,670 serialized characters. That is a server payload
-measurement, not measured model context. The branch's OpenCode configuration
-selected direct exposure, so OpenCode sessions load the definitions up front;
-Claude Code can defer them. The tool count is not a universal budget.
+measurement, not measured model context. The measured branch's OpenCode
+configuration selected direct exposure, so those OpenCode sessions loaded the
+definitions up front; Claude Code can defer them. The tool count is not a
+universal budget. The [merged install](https://github.com/Sharper-Flow/charcoal/blob/e59dd5e5da064952d2c5b27060faa9045355a660/INSTALL.md#L51-L53)
+now recommends Code Mode, OpenCode's default, which leaves tool selection to
+the host.
 
 The [engine-form decision](../../law/decisions/CHD-0004-engine-form.md#rejected-options)
 used research to choose typed MCP over a CLI. The relevant [tooling guidance,
