@@ -3,7 +3,7 @@
 The server checks recorded assertions, not their semantic truth. Tests in `engine.test.ts` also assert that the target repository is unchanged.
 
 Engine, output and server tests call the MCP `subject`, `record` or `output` tool, mostly through the operation mapping in `tool-call.ts`. `separates effect families and validates operation-specific fields` checks effect annotations, discriminated input validation including unknown and missing operations, and matching text and structured results.
-`advertises a flat typed schema for every tool operation field` checks the host-facing schema, including array item and nested object types; `returns specific structured refusals for invalid operation fields` checks strict per-operation validation, its `invalid_input` refusal and JSON text parity.
+`advertises a flat typed schema for every tool operation field` checks the host-facing schema, including array item and nested object types and the absence of property defaults; `returns specific structured refusals for invalid operation fields` checks strict per-operation validation, its `invalid_input` refusal and JSON text parity.
 
 | Specification obligation | Evidence |
 | --- | --- |
@@ -26,7 +26,7 @@ Engine, output and server tests call the MCP `subject`, `record` or `output` too
 | `wrong_phase` | `refuses out-of-phase and invalid records without changing state`; `refuses every record tool before its phase is visited` |
 | `record_missing`, `disposition_required`, `invalid_record` | `refuses out-of-phase and invalid records without changing state` |
 | `wording_required` | `requires quoted candidate wording and keeps extracted draft material as draft`; `refuses absent answers and requires quoted wording to settle` |
-| `answer_missing` | `refuses absent answers and requires quoted wording to settle` |
+| `answer_missing` | `refuses absent answers and requires quoted wording to settle`; `refuses a revision question without its answer in the same call`; `explains how to answer a revisiting decision instead of agreeing` |
 | `unknown_dependency` | `refuses unknown question dependencies` |
 | `decision_conflict` | `requires a revisit before a changed answer`; `refuses a conflicting answer to a second instance of an agreed question` |
 | `reason_required` | `requires reason for each concern disposition and reinstates concerns` |

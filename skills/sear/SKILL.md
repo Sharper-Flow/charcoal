@@ -53,8 +53,8 @@ agreement, otherwise call `record` with `op: "agree"` with the question `id` onc
 Leave unanswered questions open. If a later answer conflicts with an agreed
 decision, show the conflict and use `record` with `op: "revisit"` before changing it; record the
 new answer with `record` with `op: "answer"`, or with `record` with `op: "question"` using the
-decision's question text, and `revisitDecision` set to its ID. Do not silently
-replace it.
+decision's question text. Include the new `answer` and `revisitDecision` set to
+the decision's ID in the same call. Do not silently replace it.
 
 ## Specify and design
 

@@ -133,6 +133,36 @@ it("requires a revisit before a changed answer", async () => {
   const updated = (await call("answer_question", { id: q.id, answer: "B", revisitDecision: d.id, settle: true, quotedWording: "B" })).result;
   expect(updated.records.decisions).toMatchObject([{ choice: "A", supersededBy: expect.any(String) }, { choice: "B", replaces: d.id }]);
 });
+it("refuses a revision question without its answer in the same call", async () => {
+  await toClarify();
+  const original = (await call("record_question", { text: "Which?", answer: "A", settle: true, quotedWording: "A" })).result;
+  const decision = original.settledDecisions[0];
+  await call("advance", { destination: "specify" });
+  const before = (await call("revisit", { destination: "clarify", decisionIds: [decision.id] })).result;
+  for (const answer of [undefined, "", "  "]) {
+    const refusal = await call("record_question", { text: "Which?", revisitDecision: decision.id, ...(answer === undefined ? {} : { answer }) });
+    expect(refusal).toMatchObject({ refused: true, reason: "answer_missing", message: "A revision needs the answer in the same call." });
+    expect((await call("resume")).result).toEqual(before);
+  }
+  const revised = (await call("record_question", { text: "Which?", answer: "B", revisitDecision: decision.id, settle: true, quotedWording: "B" })).result;
+  expect(revised.settledDecisions).toMatchObject([{ choice: "B", replaces: decision.id }]);
+});
+it("explains how to answer a revisiting decision instead of agreeing", async () => {
+  await toClarify();
+  const original = (await call("record_question", { text: "Which?", answer: "A", settle: true, quotedWording: "A" })).result;
+  const decision = original.settledDecisions[0], question = original.records.questions[0];
+  await call("advance", { destination: "specify" });
+  const before = (await call("revisit", { destination: "clarify", decisionIds: [decision.id] })).result;
+  for (const id of [decision.id, question.id]) {
+    expect(await call("agree", { id })).toMatchObject({
+      refused: true, reason: "answer_missing",
+      message: "Answer the decision's question with revisitDecision set to the decision ID.",
+    });
+    expect((await call("resume")).result).toEqual(before);
+  }
+  const revised = (await call("answer_question", { id: question.id, answer: "B", revisitDecision: decision.id, settle: true, quotedWording: "B" })).result;
+  expect(revised.settledDecisions).toMatchObject([{ choice: "B", replaces: decision.id }]);
+});
 it("refuses a conflicting answer to a second instance of an agreed question", async () => {
   await toClarify();
   await call("record_question", { text: "Which?", answer: "A", settle: true, quotedWording: "A" });

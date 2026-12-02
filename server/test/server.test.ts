@@ -173,6 +173,12 @@ describe("subject tools", () => {
       output: { op: "string", target: "string", key: "string", expectedVersion: "string", locations: "object", bindingDigest: "string", userConfirmed: "boolean" },
     };
     const tools = (await client.listTools()).tools;
+    const assertNoDefaults = (value: unknown): void => {
+      if (Array.isArray(value)) { value.forEach(assertNoDefaults); return; }
+      if (value === null || typeof value !== "object") return;
+      expect(value).not.toHaveProperty("default");
+      Object.values(value).forEach(assertNoDefaults);
+    };
     for (const tool of tools) {
       const schema = tool.inputSchema as { type?: string; properties?: Record<string, { type?: string; enum?: string[] }>; required?: string[]; oneOf?: unknown; anyOf?: unknown; allOf?: unknown };
       expect(schema.type).toBe("object");
@@ -181,6 +187,7 @@ describe("subject tools", () => {
       expect(schema.allOf).toBeUndefined();
       expect(schema.required).toEqual(["op"]);
       expect(schema.properties?.op.enum).toBeInstanceOf(Array);
+      assertNoDefaults(schema.properties);
       expect(Object.keys(schema.properties ?? {}).sort()).toEqual(Object.keys(fields[tool.name]).sort());
       for (const [field, type] of Object.entries(fields[tool.name])) expect(schema.properties?.[field].type, `${tool.name}.${field}`).toBe(type);
     }

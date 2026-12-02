@@ -124,6 +124,10 @@ export function operate(subject: Subject, action: string, a: Record<string, any>
       break;
     }
     case "agree": {
+      const linked = r.questions.find(x => x.id === a.id)?.decisionId;
+      if (r.decisions.some(x => (x.id === a.id || x.id === linked) && x.status === "revisiting" && !x.supersededBy)) {
+        fail("answer_missing", "Answer the decision's question with revisitDecision set to the decision ID.");
+      }
       let d = r.decisions.find(x => x.id === a.id && x.status === "pending" && !x.supersededBy);
       if (!d) {
         const q = r.questions.find(x => x.id === a.id && x.status === "answered");
@@ -147,6 +151,7 @@ export function operate(subject: Subject, action: string, a: Record<string, any>
     case "question": {
       requirePhase(subject, r, "clarify");
       if (!text(a.text)) fail("invalid_record", "Question text is required.");
+      if (a.revisitDecision !== undefined && !text(a.answer)) fail("answer_missing", "A revision needs the answer in the same call.");
       if (a.answer === undefined && r.decisions.some(d => d.question === a.text && d.status === "settled" && !d.supersededBy)) fail("decision_conflict", "The question already has an agreed decision.");
       const dependencies = a.dependsOn ?? [];
       if (dependencies.some((id: string) => !r.questions.some(q => q.id === id) && !r.decisions.some(d => d.id === id))) fail("unknown_dependency", "A dependency does not exist.");
