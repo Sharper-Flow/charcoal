@@ -192,7 +192,7 @@ export function operate(subject: Subject, action: string, a: Record<string, any>
       r.design = { id: r.design?.id ?? randomUUID(), phase: "design", needsRework: false, boundaries: a.boundaries, ownership: a.ownership, constraints: a.constraints, rationale: a.rationale, qualityScenarios: a.qualityScenarios };
       break;
     }
-    case "rework_record": {
+    case "rework": {
       if (!text(a.text)) fail("invalid_record", "Reworked text is required.");
       if (!["questions", "decisions", "concerns"].includes(a.collection)) fail("invalid_record", "This record must be reworked with its own operation.");
       const x = get(r, a.collection, a.id);

@@ -7,7 +7,6 @@ import os from "node:os";
 import path from "node:path";
 import { beforeEach, afterEach, expect, it } from "vitest";
 import { createServer } from "../src/server.js";
-import { toolCall } from "./tool-call.js";
 
 let tmp: string, repo: string, version: string, repoBefore: string[];
 const snapshot = (dir: string): string[] => fs.readdirSync(dir, { recursive: true, withFileTypes: true })
@@ -20,20 +19,19 @@ const storedSubject = (key = "subject"): string => {
 };
 let client: Client, server: ReturnType<typeof createServer>;
 const call = async (name: string, args: Record<string, unknown> = {}) => {
-  const request = toolCall(name, { target: repo, ...args });
-  const defaults = request.name === "subject" ? { key: "subject" }
-    : request.name === "record" && request.arguments.op === "create" ? {}
+  const defaults = name === "subject" ? { key: "subject" }
+    : name === "record" && args.op === "create" ? {}
       : { key: "subject", expectedVersion: version };
-  const result = (await client.callTool({ ...request, arguments: { ...defaults, ...request.arguments } })).structuredContent as any;
+  const result = (await client.callTool({ name, arguments: { ...defaults, target: repo, ...args } })).structuredContent as any;
   if (!result.refused && result.result?.version) version = result.result.version;
   return result;
 };
 const draft = async () => {
   for (const field of ["problem", "users", "goals", "constraints", "exclusions", "assumptions", "candidateChecks"])
-    await call("record/draft", { field, text: "value" });
+    await call("record", { op: "draft", field, text: "value" });
 };
-const toClarify = async () => { await call("record/advance", { destination: "draft" }); await draft(); await call("record/advance", { destination: "clarify" }); };
-const toSpecify = async () => { await toClarify(); await call("record/advance", { destination: "specify" }); };
+const toClarify = async () => { await call("record", { op: "advance", destination: "draft" }); await draft(); await call("record", { op: "advance", destination: "clarify" }); };
+const toSpecify = async () => { await toClarify(); await call("record", { op: "advance", destination: "specify" }); };
 
 beforeEach(async () => {
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), "charcoal-engine-"));
@@ -43,187 +41,187 @@ beforeEach(async () => {
   server = createServer({ stateRoot: path.join(tmp, "state") });
   client = new Client({ name: "test", version: "1" });
   const [a, b] = InMemoryTransport.createLinkedPair(); await server.connect(a); await client.connect(b);
-  version = (await call("record/create", { name: "Subject", command: "coal" })).result.version;
+  version = (await call("record", { op: "create", name: "Subject", command: "coal" })).result.version;
 });
 afterEach(async () => {
   expect(snapshot(repo), "engine tools must not touch the target repository").toEqual(repoBefore);
   await client.close(); await server.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
 
 it("seeds eight concerns and reports undisposed concerns", async () => {
-  const r = (await call("subject/resume")).result;
+  const r = (await call("subject", { op: "resume" })).result;
   expect(r.records.concerns.map((c: any) => c.id)).toEqual(["logging", "error-handling", "security", "observability", "testing", "data-migration", "context-security", "agent-context-cost"]);
   expect(r.outstanding.concerns).toHaveLength(8);
   expect(r.records.concerns).toContainEqual(expect.objectContaining({ id: "agent-context-cost", disposition: "open" }));
   expect(r.outstanding.concerns).toContainEqual(expect.objectContaining({ id: "agent-context-cost" }));
 });
 it("starts coal at orient and refuses skipped phases", async () => {
-  expect((await call("subject/resume")).result.phase).toBe("orient");
-  expect((await call("advance", { destination: "clarify" })).reason).toBe("invalid_transition");
+  expect((await call("subject", { op: "resume" })).result.phase).toBe("orient");
+  expect((await call("record", { op: "advance", destination: "clarify" })).reason).toBe("invalid_transition");
 });
 it("requires quoted candidate wording and keeps extracted draft material as draft", async () => {
-  await call("create_subject", { name: "Extracted", command: "sear" });
+  await call("record", { op: "create", name: "Extracted", command: "sear" });
   const key = "extracted";
-  expect((await call("submit_candidate", { key, question: "How?", choice: "A", rationale: "R" })).reason).toBe("wording_required");
-  const candidate = await call("submit_candidate", { key, question: "How?", choice: "A", rationale: "R", quotedWording: "A" });
+  expect((await call("record", { op: "candidate", key, question: "How?", choice: "A", rationale: "R" })).reason).toBe("wording_required");
+  const candidate = await call("record", { op: "candidate", key, question: "How?", choice: "A", rationale: "R", quotedWording: "A" });
   expect(candidate.result.records.decisions[0].status).toBe("pending");
-  await call("record_draft", { key, field: "problem", text: "Problem" });
-  const r = (await call("resume", { key })).result;
+  await call("record", { op: "draft", key, field: "problem", text: "Problem" });
+  const r = (await call("subject", { op: "resume", key })).result;
   expect(r.records.draft.problem.text).toBe("Problem");
   expect(r.records.decisions).toHaveLength(1);
-  const agreed = await call("agree", { key, id: r.records.decisions[0].id });
+  const agreed = await call("record", { op: "agree", key, id: r.records.decisions[0].id });
   expect(agreed.result.settledDecisions).toMatchObject([{ choice: "A" }]);
   expect(execFileSync("git", ["status", "--porcelain"], { cwd: repo, encoding: "utf8" })).toBe("");
 });
 it("enters clarify from extraction after a draft field or gap", async () => {
-  await call("create_subject", { name: "Extracted", command: "sear" });
+  await call("record", { op: "create", name: "Extracted", command: "sear" });
   const key = "extracted";
-  expect((await call("sear_enter_clarify", { key })).reason).toBe("invalid_transition");
-  await call("record_draft", { key, field: "problem", gap: true });
-  const r = (await call("sear_enter_clarify", { key })).result;
+  expect((await call("record", { op: "enter_clarify", key })).reason).toBe("invalid_transition");
+  await call("record", { op: "draft", key, field: "problem", gap: true });
+  const r = (await call("record", { op: "enter_clarify", key })).result;
   expect(r.phase).toBe("clarify");
   expect(r.records.visited).toEqual(expect.arrayContaining(["orient", "draft", "clarify"]));
 });
 it("requires every draft item or gap before advancing", async () => {
-  await call("advance", { destination: "draft" });
-  expect((await call("advance", { destination: "clarify" })).reason).toBe("draft_incomplete");
+  await call("record", { op: "advance", destination: "draft" });
+  expect((await call("record", { op: "advance", destination: "clarify" })).reason).toBe("draft_incomplete");
   await draft();
-  expect((await call("advance", { destination: "clarify" })).result.phase).toBe("clarify");
+  expect((await call("record", { op: "advance", destination: "clarify" })).result.phase).toBe("clarify");
 });
 it("keeps questions open and refuses clarify until answered and agreed", async () => {
   await toClarify();
-  const q = (await call("record_question", { text: "Which?", dependsOn: [] })).result.records.questions[0];
+  const q = (await call("record", { op: "question", text: "Which?", dependsOn: [] })).result.records.questions[0];
   expect(q.status).toBe("open");
-  expect((await call("advance", { destination: "specify" })).reason).toBe("clarify_incomplete");
-  await call("answer_question", { id: q.id, answer: "A", quotedWording: "A" });
-  expect((await call("advance", { destination: "specify" })).reason).toBe("clarify_incomplete");
-  await call("agree", { id: q.id });
-  expect((await call("advance", { destination: "specify" })).result.phase).toBe("specify");
+  expect((await call("record", { op: "advance", destination: "specify" })).reason).toBe("clarify_incomplete");
+  await call("record", { op: "answer", id: q.id, answer: "A", quotedWording: "A" });
+  expect((await call("record", { op: "advance", destination: "specify" })).reason).toBe("clarify_incomplete");
+  await call("record", { op: "agree", id: q.id });
+  expect((await call("record", { op: "advance", destination: "specify" })).result.phase).toBe("specify");
 });
 it("refuses unknown question dependencies", async () => {
   await toClarify();
-  expect((await call("record_question", { text: "Which?", dependsOn: ["missing"] })).reason).toBe("unknown_dependency");
+  expect((await call("record", { op: "question", text: "Which?", dependsOn: ["missing"] })).reason).toBe("unknown_dependency");
 });
 it("refuses out-of-phase and invalid records without changing state", async () => {
   const before = version;
-  expect((await call("record_requirement", { text: "A" })).reason).toBe("wrong_phase");
-  expect((await call("record_concern", { id: "missing", disposition: "decided" })).reason).toBe("record_missing");
-  expect((await call("record_concern", { id: "logging" })).reason).toBe("disposition_required");
-  expect((await call("record_concern", { id: "logging", disposition: "decided", applicability: "not-applicable", reason: "x" })).reason).toBe("invalid_record");
+  expect((await call("record", { op: "requirement", text: "A" })).reason).toBe("wrong_phase");
+  expect((await call("record", { op: "concern", id: "missing", disposition: "decided" })).reason).toBe("record_missing");
+  expect((await call("record", { op: "concern", id: "logging" })).reason).toBe("disposition_required");
+  expect((await call("record", { op: "concern", id: "logging", disposition: "decided", applicability: "not-applicable", reason: "x" })).reason).toBe("invalid_record");
   expect(version).toBe(before);
 });
 it("refuses absent answers and requires quoted wording to settle", async () => {
   await toClarify();
-  expect((await call("agree", { id: "missing" })).reason).toBe("answer_missing");
-  const q = (await call("record_question", { text: "Which?", answer: "A" })).result.records.questions[0];
-  expect((await call("agree", { id: q.id })).reason).toBe("wording_required");
+  expect((await call("record", { op: "agree", id: "missing" })).reason).toBe("answer_missing");
+  const q = (await call("record", { op: "question", text: "Which?", answer: "A" })).result.records.questions[0];
+  expect((await call("record", { op: "agree", id: q.id })).reason).toBe("wording_required");
 });
 it("corrects rather than accepting the original answer and writes no repository files", async () => {
   await toClarify();
-  const q = (await call("record_question", { text: "Which?", answer: "A", quotedWording: "A" })).result.records.questions[0];
-  const r = (await call("agree", { id: q.id, choice: "B", quotedWording: "B" })).result;
+  const q = (await call("record", { op: "question", text: "Which?", answer: "A", quotedWording: "A" })).result.records.questions[0];
+  const r = (await call("record", { op: "agree", id: q.id, choice: "B", quotedWording: "B" })).result;
   expect(r.settledDecisions).toMatchObject([{ choice: "B", quotedWording: "B" }]);
   expect(r.records.decisions[0]).toMatchObject({ choice: "A", supersededBy: r.settledDecisions[0].id });
   expect(execFileSync("git", ["status", "--porcelain"], { cwd: repo, encoding: "utf8" })).toBe("");
 });
 it("requires a revisit before a changed answer", async () => {
   await toClarify();
-  const r = (await call("record_question", { text: "Which?", answer: "A", settle: true, quotedWording: "A" })).result;
+  const r = (await call("record", { op: "question", text: "Which?", answer: "A", settle: true, quotedWording: "A" })).result;
   const q = r.records.questions[0], d = r.settledDecisions[0];
-  expect((await call("answer_question", { id: q.id, answer: "B" })).reason).toBe("decision_conflict");
-  await call("advance", { destination: "specify" });
-  await call("revisit", { destination: "clarify", decisionIds: [d.id] });
-  const updated = (await call("answer_question", { id: q.id, answer: "B", revisitDecision: d.id, settle: true, quotedWording: "B" })).result;
+  expect((await call("record", { op: "answer", id: q.id, answer: "B" })).reason).toBe("decision_conflict");
+  await call("record", { op: "advance", destination: "specify" });
+  await call("record", { op: "revisit", destination: "clarify", decisionIds: [d.id] });
+  const updated = (await call("record", { op: "answer", id: q.id, answer: "B", revisitDecision: d.id, settle: true, quotedWording: "B" })).result;
   expect(updated.records.decisions).toMatchObject([{ choice: "A", supersededBy: expect.any(String) }, { choice: "B", replaces: d.id }]);
 });
 it("refuses a revision question without its answer in the same call", async () => {
   await toClarify();
-  const original = (await call("record_question", { text: "Which?", answer: "A", settle: true, quotedWording: "A" })).result;
+  const original = (await call("record", { op: "question", text: "Which?", answer: "A", settle: true, quotedWording: "A" })).result;
   const decision = original.settledDecisions[0];
-  await call("advance", { destination: "specify" });
-  const before = (await call("revisit", { destination: "clarify", decisionIds: [decision.id] })).result;
+  await call("record", { op: "advance", destination: "specify" });
+  const before = (await call("record", { op: "revisit", destination: "clarify", decisionIds: [decision.id] })).result;
   for (const answer of [undefined, "", "  "]) {
-    const refusal = await call("record_question", { text: "Which?", revisitDecision: decision.id, ...(answer === undefined ? {} : { answer }) });
+    const refusal = await call("record", { op: "question", text: "Which?", revisitDecision: decision.id, ...(answer === undefined ? {} : { answer }) });
     expect(refusal).toMatchObject({ refused: true, reason: "answer_missing", message: "A revision needs the answer in the same call." });
-    expect((await call("resume")).result).toEqual(before);
+    expect((await call("subject", { op: "resume" })).result).toEqual(before);
   }
-  const revised = (await call("record_question", { text: "Which?", answer: "B", revisitDecision: decision.id, settle: true, quotedWording: "B" })).result;
+  const revised = (await call("record", { op: "question", text: "Which?", answer: "B", revisitDecision: decision.id, settle: true, quotedWording: "B" })).result;
   expect(revised.settledDecisions).toMatchObject([{ choice: "B", replaces: decision.id }]);
 });
 it("explains how to answer a revisiting decision instead of agreeing", async () => {
   await toClarify();
-  const original = (await call("record_question", { text: "Which?", answer: "A", settle: true, quotedWording: "A" })).result;
+  const original = (await call("record", { op: "question", text: "Which?", answer: "A", settle: true, quotedWording: "A" })).result;
   const decision = original.settledDecisions[0], question = original.records.questions[0];
-  await call("advance", { destination: "specify" });
-  const before = (await call("revisit", { destination: "clarify", decisionIds: [decision.id] })).result;
+  await call("record", { op: "advance", destination: "specify" });
+  const before = (await call("record", { op: "revisit", destination: "clarify", decisionIds: [decision.id] })).result;
   for (const id of [decision.id, question.id]) {
-    expect(await call("agree", { id })).toMatchObject({
+    expect(await call("record", { op: "agree", id })).toMatchObject({
       refused: true, reason: "answer_missing",
       message: "Answer the decision's question with revisitDecision set to the decision ID.",
     });
-    expect((await call("resume")).result).toEqual(before);
+    expect((await call("subject", { op: "resume" })).result).toEqual(before);
   }
-  const revised = (await call("answer_question", { id: question.id, answer: "B", revisitDecision: decision.id, settle: true, quotedWording: "B" })).result;
+  const revised = (await call("record", { op: "answer", id: question.id, answer: "B", revisitDecision: decision.id, settle: true, quotedWording: "B" })).result;
   expect(revised.settledDecisions).toMatchObject([{ choice: "B", replaces: decision.id }]);
 });
 it("refuses a conflicting answer to a second instance of an agreed question", async () => {
   await toClarify();
-  await call("record_question", { text: "Which?", answer: "A", settle: true, quotedWording: "A" });
-  expect((await call("record_question", { text: "Which?" })).reason).toBe("decision_conflict");
-  expect((await call("record_question", { text: "Which?", answer: "B" })).reason).toBe("decision_conflict");
+  await call("record", { op: "question", text: "Which?", answer: "A", settle: true, quotedWording: "A" });
+  expect((await call("record", { op: "question", text: "Which?" })).reason).toBe("decision_conflict");
+  expect((await call("record", { op: "question", text: "Which?", answer: "B" })).reason).toBe("decision_conflict");
 });
 it("reworks downstream questions and decisions with recorded context", async () => {
   await toClarify();
-  const r = (await call("record_question", { text: "Which?", answer: "A", quotedWording: "A", settle: true })).result;
-  await call("advance", { destination: "specify" });
-  await call("revisit", { destination: "draft", decisionIds: [r.records.decisions[0].id] });
-  expect((await call("advance", { destination: "clarify" })).reason).toBe("rework_required");
-  await call("rework_record", { collection: "questions", id: r.records.questions[0].id, text: "Which now?" });
-  await call("answer_question", { id: r.records.questions[0].id, answer: "B", revisitDecision: r.records.decisions[0].id, quotedWording: "B", settle: true });
-  expect((await call("advance", { destination: "clarify" })).result.phase).toBe("clarify");
+  const r = (await call("record", { op: "question", text: "Which?", answer: "A", quotedWording: "A", settle: true })).result;
+  await call("record", { op: "advance", destination: "specify" });
+  await call("record", { op: "revisit", destination: "draft", decisionIds: [r.records.decisions[0].id] });
+  expect((await call("record", { op: "advance", destination: "clarify" })).reason).toBe("rework_required");
+  await call("record", { op: "rework", collection: "questions", id: r.records.questions[0].id, text: "Which now?" });
+  await call("record", { op: "answer", id: r.records.questions[0].id, answer: "B", revisitDecision: r.records.decisions[0].id, quotedWording: "B", settle: true });
+  expect((await call("record", { op: "advance", destination: "clarify" })).result.phase).toBe("clarify");
 });
 it("flags dispositioned concerns, not open ones, on revisit", async () => {
   await toClarify();
-  await call("record_concern", { id: "logging", applicability: "applicable", disposition: "decided", reason: "Structured logs" });
-  const r = (await call("revisit", { destination: "draft", decisionIds: [] })).result;
+  await call("record", { op: "concern", id: "logging", applicability: "applicable", disposition: "decided", reason: "Structured logs" });
+  const r = (await call("record", { op: "revisit", destination: "draft", decisionIds: [] })).result;
   expect(r.records.concerns.filter((c: any) => c.needsRework).map((c: any) => c.id)).toEqual(["logging"]);
-  expect((await call("advance", { destination: "clarify" })).reason).toBe("rework_required");
-  await call("rework_record", { collection: "concerns", id: "logging", text: "Still decided" });
-  expect((await call("advance", { destination: "clarify" })).result.phase).toBe("clarify");
+  expect((await call("record", { op: "advance", destination: "clarify" })).reason).toBe("rework_required");
+  await call("record", { op: "rework", collection: "concerns", id: "logging", text: "Still decided" });
+  expect((await call("record", { op: "advance", destination: "clarify" })).result.phase).toBe("clarify");
 });
 it("refuses to advance past a decision under revisit until it is answered", async () => {
   await toClarify();
-  const r = (await call("record_question", { text: "Which?", answer: "A", quotedWording: "A", settle: true })).result;
+  const r = (await call("record", { op: "question", text: "Which?", answer: "A", quotedWording: "A", settle: true })).result;
   const q = r.records.questions[0], d = r.settledDecisions[0];
-  await call("advance", { destination: "specify" });
-  await call("record_requirement", { text: "Works" });
-  await call("advance", { destination: "design" });
-  await call("revisit", { destination: "specify", decisionIds: [d.id] });
-  expect((await call("advance", { destination: "design" })).reason).toBe("rework_required");
-  await call("answer_question", { id: q.id, answer: "A", revisitDecision: d.id, quotedWording: "A again", settle: true });
-  expect((await call("advance", { destination: "design" })).result.phase).toBe("design");
+  await call("record", { op: "advance", destination: "specify" });
+  await call("record", { op: "requirement", text: "Works" });
+  await call("record", { op: "advance", destination: "design" });
+  await call("record", { op: "revisit", destination: "specify", decisionIds: [d.id] });
+  expect((await call("record", { op: "advance", destination: "design" })).reason).toBe("rework_required");
+  await call("record", { op: "answer", id: q.id, answer: "A", revisitDecision: d.id, quotedWording: "A again", settle: true });
+  expect((await call("record", { op: "advance", destination: "design" })).result.phase).toBe("design");
 });
 it("refuses revisiting extraction, which would bypass rework", async () => {
-  await call("create_subject", { name: "Extracted", command: "sear" });
+  await call("record", { op: "create", name: "Extracted", command: "sear" });
   const key = "extracted";
-  await call("record_draft", { key, field: "problem", text: "Problem" });
-  await call("sear_enter_clarify", { key });
-  expect((await call("revisit", { key, destination: "extract", decisionIds: [] })).reason).toBe("invalid_transition");
+  await call("record", { op: "draft", key, field: "problem", text: "Problem" });
+  await call("record", { op: "enter_clarify", key });
+  expect((await call("record", { op: "revisit", key, destination: "extract", decisionIds: [] })).reason).toBe("invalid_transition");
 });
 it("refuses every record tool before its phase is visited", async () => {
-  expect((await call("record_draft", { field: "problem", text: "P" })).reason).toBe("wrong_phase");
-  expect((await call("record_question", { text: "Q?" })).reason).toBe("wrong_phase");
-  expect((await call("answer_question", { id: "x", answer: "A" })).reason).toBe("wrong_phase");
-  expect((await call("record_unknown", { text: "U" })).reason).toBe("wrong_phase");
-  expect((await call("record_design", { boundaries: "a", ownership: "b", constraints: "c", rationale: "d", qualityScenarios: "e" })).reason).toBe("wrong_phase");
-  expect((await call("submit_candidate", { question: "Q", choice: "A", rationale: "R", quotedWording: "A" })).reason).toBe("wrong_phase");
-  expect((await call("sear_enter_clarify")).reason).toBe("invalid_transition");
-  await call("create_subject", { name: "Extracted", command: "sear" });
-  expect((await call("record_question", { key: "extracted", text: "Q?" })).reason).toBe("wrong_phase");
+  expect((await call("record", { op: "draft", field: "problem", text: "P" })).reason).toBe("wrong_phase");
+  expect((await call("record", { op: "question", text: "Q?" })).reason).toBe("wrong_phase");
+  expect((await call("record", { op: "answer", id: "x", answer: "A" })).reason).toBe("wrong_phase");
+  expect((await call("record", { op: "unknown", text: "U" })).reason).toBe("wrong_phase");
+  expect((await call("record", { op: "design", boundaries: "a", ownership: "b", constraints: "c", rationale: "d", qualityScenarios: "e" })).reason).toBe("wrong_phase");
+  expect((await call("record", { op: "candidate", question: "Q", choice: "A", rationale: "R", quotedWording: "A" })).reason).toBe("wrong_phase");
+  expect((await call("record", { op: "enter_clarify" })).reason).toBe("invalid_transition");
+  await call("record", { op: "create", name: "Extracted", command: "sear" });
+  expect((await call("record", { op: "question", key: "extracted", text: "Q?" })).reason).toBe("wrong_phase");
 });
 it("refuses final confirmation until every completion condition and concern holds", async () => {
   const check = async () => (await client.callTool({ name: "subject", arguments: { op: "check_confirmation", target: repo, key: "subject" } })).structuredContent as any;
   await toClarify();
-  await call("record_question", { text: "Scope?", answer: "Small", quotedWording: "small" });
+  await call("record", { op: "question", text: "Scope?", answer: "Small", quotedWording: "small" });
   expect((await check()).reason).toBe("confirmation_phase");
   const file = storedSubject();
   const stored = JSON.parse(fs.readFileSync(file, "utf8"));
@@ -255,40 +253,40 @@ it("refuses final confirmation until every completion condition and concern hold
 });
 it("requires agent context cost disposition for final confirmation through the tools alone", async () => {
   const key = "extracted";
-  await call("create_subject", { name: "Extracted", command: "sear" });
-  const sear = (name: string, args: Record<string, unknown> = {}) => call(name, { key, ...args });
-  const extracted = (await sear("record_draft", { field: "problem", text: "Preserve data" })).result;
+  await call("record", { op: "create", name: "Extracted", command: "sear" });
+  const sear = (op: string, args: Record<string, unknown> = {}) => call("record", { op, key, ...args });
+  const extracted = (await sear("draft", { field: "problem", text: "Preserve data" })).result;
   expect(extracted.records.concerns).toContainEqual(expect.objectContaining({ id: "agent-context-cost", disposition: "open" }));
   expect(extracted.outstanding.concerns).toContainEqual(expect.objectContaining({ id: "agent-context-cost" }));
-  await sear("sear_enter_clarify");
-  await sear("record_question", { text: "Scope?", answer: "Small", quotedWording: "small", settle: true });
+  await sear("enter_clarify");
+  await sear("question", { text: "Scope?", answer: "Small", quotedWording: "small", settle: true });
   for (const id of ["logging", "error-handling", "security", "observability", "testing", "data-migration", "context-security"])
-    await sear("record_concern", { id, applicability: "applicable", disposition: "decided", reason: "Handled" });
+    await sear("concern", { id, applicability: "applicable", disposition: "decided", reason: "Handled" });
   await sear("advance", { destination: "specify" });
-  await sear("record_requirement", { text: "Works", critical: true, check: "It works" });
-  const unknown = (await sear("record_unknown", { text: "Load" })).result.records.unknowns[0];
+  await sear("requirement", { text: "Works", critical: true, check: "It works" });
+  const unknown = (await sear("unknown", { text: "Load" })).result.records.unknowns[0];
   await sear("advance", { destination: "design" });
-  await sear("record_design", { boundaries: "a", ownership: "b", constraints: "c", rationale: "d", qualityScenarios: "e" });
+  await sear("design", { boundaries: "a", ownership: "b", constraints: "c", rationale: "d", qualityScenarios: "e" });
   await sear("advance", { destination: "challenge" });
   const check = async () => (await client.callTool({ name: "subject", arguments: { op: "check_confirmation", target: repo, key } })).structuredContent as any;
   expect((await check()).reason).toBe("impact_required");
-  await sear("record_unknown", { id: unknown.id, text: "Load", impact: "Sizing" });
+  await sear("unknown", { id: unknown.id, text: "Load", impact: "Sizing" });
   expect((await check()).reason).toBe("concern_undisposed");
-  await sear("record_concern", { id: "agent-context-cost", applicability: "applicable", disposition: "decided", reason: "Handled" });
+  await sear("concern", { id: "agent-context-cost", applicability: "applicable", disposition: "decided", reason: "Handled" });
   expect((await check()).refused).toBe(false);
 });
 it("requires reason for each concern disposition and reinstates concerns", async () => {
-  expect((await call("record_concern", { id: "logging", applicability: "applicable", disposition: "declined" })).reason).toBe("reason_required");
-  expect((await call("record_concern", { id: "logging", applicability: "not-applicable", disposition: "not-applicable" })).reason).toBe("reason_required");
-  await call("record_concern", { id: "logging", applicability: "not-applicable", disposition: "not-applicable", reason: "No logging" });
-  expect((await call("record_concern", { id: "logging", reinstate: true })).result.outstanding.concerns).toHaveLength(8);
+  expect((await call("record", { op: "concern", id: "logging", applicability: "applicable", disposition: "declined" })).reason).toBe("reason_required");
+  expect((await call("record", { op: "concern", id: "logging", applicability: "not-applicable", disposition: "not-applicable" })).reason).toBe("reason_required");
+  await call("record", { op: "concern", id: "logging", applicability: "not-applicable", disposition: "not-applicable", reason: "No logging" });
+  expect((await call("record", { op: "concern", id: "logging", reinstate: true })).result.outstanding.concerns).toHaveLength(8);
 });
 it("requires requirements and checks before leaving specify", async () => {
   await toSpecify();
-  expect((await call("advance", { destination: "design" })).reason).toBe("specify_incomplete");
-  expect((await call("record_requirement", { text: "Must work", critical: true })).reason).toBe("check_required");
-  await call("record_requirement", { text: "Must work", critical: true, check: "A works" });
-  expect((await call("advance", { destination: "design" })).result.phase).toBe("design");
+  expect((await call("record", { op: "advance", destination: "design" })).reason).toBe("specify_incomplete");
+  expect((await call("record", { op: "requirement", text: "Must work", critical: true })).reason).toBe("check_required");
+  await call("record", { op: "requirement", text: "Must work", critical: true, check: "A works" });
+  expect((await call("record", { op: "advance", destination: "design" })).result.phase).toBe("design");
 });
 it("refuses to leave specify when stored critical requirements lack checks", async () => {
   await toSpecify();
@@ -296,31 +294,31 @@ it("refuses to leave specify when stored critical requirements lack checks", asy
   const subject = JSON.parse(fs.readFileSync(file, "utf8"));
   subject.records.requirements.push({ id: "legacy", phase: "specify", needsRework: false, text: "Works", critical: true, check: "" });
   fs.writeFileSync(file, JSON.stringify(subject));
-  expect((await call("advance", { destination: "design" })).reason).toBe("specify_incomplete");
+  expect((await call("record", { op: "advance", destination: "design" })).reason).toBe("specify_incomplete");
 });
 it("requires design before challenge and never advances out of challenge", async () => {
-  await toSpecify(); await call("record_requirement", { text: "Works" }); await call("advance", { destination: "design" });
-  expect((await call("advance", { destination: "challenge" })).reason).toBe("design_incomplete");
-  await call("record_design", { boundaries: "a", ownership: "b", constraints: "c", rationale: "d", qualityScenarios: "e" });
-  expect((await call("advance", { destination: "challenge" })).result.phase).toBe("challenge");
-  expect((await call("advance", { destination: "done" })).reason).toBe("invalid_transition");
+  await toSpecify(); await call("record", { op: "requirement", text: "Works" }); await call("record", { op: "advance", destination: "design" });
+  expect((await call("record", { op: "advance", destination: "challenge" })).reason).toBe("design_incomplete");
+  await call("record", { op: "design", boundaries: "a", ownership: "b", constraints: "c", rationale: "d", qualityScenarios: "e" });
+  expect((await call("record", { op: "advance", destination: "challenge" })).result.phase).toBe("challenge");
+  expect((await call("record", { op: "advance", destination: "done" })).reason).toBe("invalid_transition");
 });
 it("returns phase, open items and settled decisions on resume", async () => {
   await toClarify();
-  await call("record_question", { text: "Settled?", answer: "yes", quotedWording: "yes", settle: true });
-  await call("record_question", { text: "Open?" });
-  const r = (await call("resume")).result;
+  await call("record", { op: "question", text: "Settled?", answer: "yes", quotedWording: "yes", settle: true });
+  await call("record", { op: "question", text: "Open?" });
+  const r = (await call("subject", { op: "resume" })).result;
   expect(r.phase).toBe("clarify");
   expect(r.outstanding.questions).toMatchObject([{ text: "Open?" }]);
   expect(r.settledDecisions).toMatchObject([{ choice: "yes" }]);
 });
 it("rejects revisit forward until downstream requirements are reworked", async () => {
   await toSpecify();
-  const req = (await call("record_requirement", { text: "Works" })).result.records.requirements[0];
-  await call("advance", { destination: "design" });
-  const r = (await call("revisit", { destination: "clarify", decisionIds: [] })).result;
+  const req = (await call("record", { op: "requirement", text: "Works" })).result.records.requirements[0];
+  await call("record", { op: "advance", destination: "design" });
+  const r = (await call("record", { op: "revisit", destination: "clarify", decisionIds: [] })).result;
   expect(r.records.requirements[0].needsRework).toBe(true);
-  expect((await call("advance", { destination: "specify" })).reason).toBe("rework_required");
-  await call("record_requirement", { id: req.id, text: "Still works" });
-  expect((await call("advance", { destination: "specify" })).result.phase).toBe("specify");
+  expect((await call("record", { op: "advance", destination: "specify" })).reason).toBe("rework_required");
+  await call("record", { op: "requirement", id: req.id, text: "Still works" });
+  expect((await call("record", { op: "advance", destination: "specify" })).result.phase).toBe("specify");
 });

@@ -2,7 +2,7 @@
 
 The server checks recorded assertions, not their semantic truth. Tests in `engine.test.ts` also assert that the target repository is unchanged.
 
-Engine, output and server tests call the MCP `subject`, `record` or `output` tool, mostly through the operation mapping in `tool-call.ts`. `separates effect families and validates operation-specific fields` checks effect annotations, discriminated input validation including unknown and missing operations, and matching text and structured results.
+Engine, output and server tests call the MCP `subject`, `record` or `output` tool with its operation. `separates effect families and validates operation-specific fields` checks effect annotations, discriminated input validation including unknown and missing operations, and matching text and structured results.
 `advertises a flat typed schema for every tool operation field` checks the host-facing schema, including array item and nested object types and the absence of property defaults; `returns specific structured refusals for invalid operation fields` checks strict per-operation validation, its `invalid_input` refusal and JSON text parity.
 
 | Specification obligation | Evidence |
@@ -42,4 +42,4 @@ Engine, output and server tests call the MCP `subject`, `record` or `output` too
 
 | Store refusal | Evidence |
 | --- | --- |
-| `state_acl_failed` | `reports remaining entries when removing an extra principal fails` uses a command stand-in to check refusal details; Windows-only `refuses state access when SystemRoot is missing or relative` checks refusal before repository state is created. Removal of other principals before access: `repairs an existing root with an explicit extra principal before accessing state` and, on Windows, `protects the Windows state root for the current user only`. |
+| `state_acl_failed` | `reports remaining entries when removing an extra principal fails` and `refuses and reports an unresolvable trustee alias` check refusal details with a command stand-in. `reads SID trustees and rights from a saved UTF-16LE security descriptor`, `resolves fixed SDDL aliases to SIDs and retains unresolvable aliases` and `classifies SID entries and refuses inherited and denied rights` check saved descriptors. Windows-only `refuses state access when SystemRoot is missing or relative` checks refusal before repository state is created. Removal of other principals before access: `repairs an existing root with an explicit extra principal before accessing state` and, on Windows, `protects the Windows state root for the current user only`. |

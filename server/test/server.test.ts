@@ -9,7 +9,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { repositoryIdentity, stateRoot } from "../src/repository.js";
 import { createServer } from "../src/server.js";
 import { Store } from "../src/store.js";
-import { toolCall } from "./tool-call.js";
 
 let tmp: string;
 let repo: string;
@@ -19,7 +18,7 @@ let server: ReturnType<typeof createServer>;
 let now: Date;
 const git = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, stdio: "pipe", encoding: "utf8" });
 const call = async (name: string, args: Record<string, unknown>) =>
-  (await client.callTool(toolCall(name, args))).structuredContent as any;
+  (await client.callTool({ name, arguments: args })).structuredContent as any;
 const repoDir = (id: string) => path.join(root, "repos", createHash("sha256").update(id).digest("hex").slice(0, 16));
 const subjectFile = (id: string, key: string) => path.join(repoDir(id), "subjects", `subject-${key}.json`);
 
@@ -69,9 +68,9 @@ describe("repository identity", () => {
     git(repo, "worktree", "add", "-b", "second", worktree);
     git(tmp, "clone", repo, clone);
     expect(git(repo, "remote").trim()).toBe("");
-    await call("create_subject", { target: repo, name: "Shared", command: "sear" });
-    expect((await call("start", { target: worktree })).result.subjects).toMatchObject([{ key: "shared" }]);
-    expect((await call("start", { target: clone })).result.subjects).toEqual([]);
+    await call("record", { op: "create", target: repo, name: "Shared", command: "sear" });
+    expect((await call("subject", { op: "list", target: worktree })).result.subjects).toMatchObject([{ key: "shared" }]);
+    expect((await call("subject", { op: "list", target: clone })).result.subjects).toEqual([]);
   });
 
   it("stores the native canonical Git common directory as the repository identity", async () => {
@@ -84,7 +83,7 @@ describe("repository identity", () => {
     const reported = git(linked, "rev-parse", "--path-format=absolute", "--git-common-dir").trimEnd();
     const identity = fs.realpathSync.native(reported);
     expect(identity).toBe(fs.realpathSync.native(common));
-    await call("create_subject", { target: linked, name: "One", command: "sear" });
+    await call("record", { op: "create", target: linked, name: "One", command: "sear" });
     expect(JSON.parse(fs.readFileSync(path.join(repoDir(identity), "repo.json"), "utf8"))).toEqual({ schemaVersion: 1, identity });
     expect(JSON.parse(fs.readFileSync(subjectFile(identity, "one"), "utf8"))).toMatchObject({ schemaVersion: 1, key: "one" });
   });
@@ -94,7 +93,7 @@ describe("repository identity", () => {
     const target = path.join(tmp, "other ");
     fs.mkdirSync(target);
     git(target, "init", "--separate-git-dir", separate);
-    expect((await call("start", { target })).result.subjects).toEqual([]);
+      expect((await call("subject", { op: "list", target })).result.subjects).toEqual([]);
     expect(fs.existsSync(path.join(repoDir(fs.realpathSync.native(separate)), "repo.json"))).toBe(true);
   });
 
@@ -104,7 +103,7 @@ describe("repository identity", () => {
     fs.writeFileSync(file, "");
     git(tmp, "init", "--bare", bare);
     for (const [target, reason] of [[path.join(tmp, "missing"), "invalid_target"], [file, "invalid_target"], [tmp, "not_repository"], [bare, "bare_repository"], [path.join(repo, ".git"), "inside_git_dir"]]) {
-      expect(await call("start", { target })).toMatchObject({ refused: true, reason, message: expect.any(String) });
+      expect(await call("subject", { op: "list", target })).toMatchObject({ refused: true, reason, message: expect.any(String) });
     }
     for (const args of [{}, { target: "" }]) {
       const response = await client.callTool({ name: "subject", arguments: { ...args, op: "list" } });
@@ -117,10 +116,10 @@ describe("repository identity", () => {
     const oldPath = process.env.PATH;
     try {
       process.env.GIT_DIR = "elsewhere";
-      expect((await call("start", { target: repo })).reason).toBe("ambiguous_git_dir");
+      expect((await call("subject", { op: "list", target: repo })).reason).toBe("ambiguous_git_dir");
       delete process.env.GIT_DIR;
       process.env.PATH = path.join(tmp, "empty");
-      expect((await call("start", { target: repo })).reason).toBe("git_missing");
+      expect((await call("subject", { op: "list", target: repo })).reason).toBe("git_missing");
     } finally {
       if (oldGitDir === undefined) delete process.env.GIT_DIR; else process.env.GIT_DIR = oldGitDir;
       process.env.PATH = oldPath;
@@ -241,10 +240,10 @@ describe("subject tools", () => {
   });
 
   it.each([
-    ["success", "create_subject", { name: "Visible", command: "sear" }, { refused: false, result: { key: "visible", version: expect.any(String) } }],
-    ["refusal", "resume", { key: "missing" }, { refused: true, reason: "subject_missing" }],
+    ["success", "record", { op: "create", name: "Visible", command: "sear" }, { refused: false, result: { key: "visible", version: expect.any(String) } }],
+    ["refusal", "subject", { op: "resume", key: "missing" }, { refused: true, reason: "subject_missing" }],
   ])("returns the structured %s result as JSON text", async (_case, name, args, expected) => {
-    const response = await client.callTool(toolCall(name as string, { target: repo, ...(args as object) }));
+    const response = await client.callTool({ name: name as string, arguments: { target: repo, ...(args as object) } });
     expect(response.structuredContent).toMatchObject(expected);
     const content = response.content as { type: string; text: string }[];
     expect(content).toHaveLength(1);
@@ -254,56 +253,56 @@ describe("subject tools", () => {
 
   it("registers the tools and creates both command phases", async () => {
     expect((await client.listTools()).tools.map(t => t.name).sort()).toEqual(["output", "record", "subject"]);
-    const coal = await call("create_subject", { target: repo, name: "Build This 42!", command: "coal" });
-    const sear = await call("create_subject", { target: repo, name: "Second", command: "sear" });
+    const coal = await call("record", { op: "create", target: repo, name: "Build This 42!", command: "coal" });
+    const sear = await call("record", { op: "create", target: repo, name: "Second", command: "sear" });
     expect(coal.result).toMatchObject({ key: "build-this-42", phase: "orient", version: expect.any(String) });
     expect(sear.result.phase).toBe("extract");
   });
 
   it("stores keys that are reserved as Windows filenames", async () => {
-    const created = await call("create_subject", { target: repo, name: "CON", command: "sear" });
+    const created = await call("record", { op: "create", target: repo, name: "CON", command: "sear" });
     expect(created).toMatchObject({ refused: false, result: { key: "con" } });
-    expect((await call("resume", { target: repo, key: "con" })).result).toMatchObject(created.result);
+    expect((await call("subject", { op: "resume", target: repo, key: "con" })).result).toMatchObject(created.result);
   });
 
   it("refuses invalid names, collisions, invalid keys and missing subjects", async () => {
-    expect((await call("create_subject", { target: repo, name: "☃", command: "sear" })).reason).toBe("invalid_name");
-    await call("create_subject", { target: repo, name: "Hello World", command: "coal" });
-    const collision = await call("create_subject", { target: repo, name: "Hello---World", command: "sear" });
+    expect((await call("record", { op: "create", target: repo, name: "☃", command: "sear" })).reason).toBe("invalid_name");
+    await call("record", { op: "create", target: repo, name: "Hello World", command: "coal" });
+    const collision = await call("record", { op: "create", target: repo, name: "Hello---World", command: "sear" });
     expect(collision).toMatchObject({ refused: true, reason: "subject_collision", message: expect.stringMatching(/resume.*choose another name/i), subject: { key: "hello-world" } });
-    expect((await call("resume", { target: repo, key: "../x" })).reason).toBe("invalid_key");
-    expect((await call("resume", { target: repo, key: "missing" })).reason).toBe("subject_missing");
+    expect((await call("subject", { op: "resume", target: repo, key: "../x" })).reason).toBe("invalid_key");
+    expect((await call("subject", { op: "resume", target: repo, key: "missing" })).reason).toBe("subject_missing");
   });
 
   it("lists and resumes subjects, renames without changing the key and abandons", async () => {
-    const created = await call("create_subject", { target: repo, name: "First", command: "coal" });
+    const created = await call("record", { op: "create", target: repo, name: "First", command: "coal" });
     now = new Date("2026-01-02T04:00:00.000Z");
-    const renamed = await call("rename", { target: repo, key: "first", name: "Changed", expectedVersion: created.result.version });
+    const renamed = await call("record", { op: "rename", target: repo, key: "first", name: "Changed", expectedVersion: created.result.version });
     expect(renamed.result).toMatchObject({ key: "first", name: "Changed" });
     expect(renamed.result.version).not.toBe(created.result.version);
-    const list = await call("start", { target: repo });
+    const list = await call("subject", { op: "list", target: repo });
     expect(list.result.subjects).toEqual([{ key: "first", name: "Changed", phase: "orient", updatedAt: "2026-01-02T04:00:00.000Z" }]);
-    expect((await call("resume", { target: repo, key: "first" })).result).toMatchObject({ version: renamed.result.version, phase: "orient", records: { concerns: expect.any(Array) } });
+    expect((await call("subject", { op: "resume", target: repo, key: "first" })).result).toMatchObject({ version: renamed.result.version, phase: "orient", records: { concerns: expect.any(Array) } });
     const abandon = { target: repo, key: "first", expectedVersion: renamed.result.version };
-    expect((await call("abandon", abandon)).refused).toBe(false);
-    expect((await call("abandon", abandon)).reason).toBe("subject_missing");
+    expect((await call("record", { op: "abandon", ...abandon })).refused).toBe(false);
+    expect((await call("record", { op: "abandon", ...abandon })).reason).toBe("subject_missing");
     expect(git(repo, "status", "--porcelain")).toBe("");
     expect(fs.readdirSync(path.dirname(subjectFile(repositoryIdentity(repo), "first")))).toEqual([]);
   });
 
   it("refuses stale writes, including versions from an abandoned subject with the same key", async () => {
-    const first = await call("create_subject", { target: repo, name: "First", command: "coal" });
-    await call("abandon", { target: repo, key: "first", expectedVersion: first.result.version });
-    const recreated = await call("create_subject", { target: repo, name: "First", command: "sear" });
+    const first = await call("record", { op: "create", target: repo, name: "First", command: "coal" });
+    await call("record", { op: "abandon", target: repo, key: "first", expectedVersion: first.result.version });
+    const recreated = await call("record", { op: "create", target: repo, name: "First", command: "sear" });
     const file = subjectFile(repositoryIdentity(repo), "first");
     const before = fs.readFileSync(file, "utf8");
-    expect(await call("rename", { target: repo, key: "first", name: "Changed", expectedVersion: first.result.version }))
+    expect(await call("record", { op: "rename", target: repo, key: "first", name: "Changed", expectedVersion: first.result.version }))
       .toMatchObject({ refused: true, reason: "stale_version", currentVersion: recreated.result.version, phase: "extract" });
     expect(fs.readFileSync(file, "utf8")).toBe(before);
   });
 
   it.skipIf(process.platform === "win32")("restricts and corrects directory and file modes", async () => {
-    await call("create_subject", { target: repo, name: "First", command: "coal" });
+    await call("record", { op: "create", target: repo, name: "First", command: "coal" });
     const repos = path.join(root, "repos");
     const dir = path.join(repos, fs.readdirSync(repos)[0]);
     const subjects = path.join(dir, "subjects");
@@ -313,7 +312,7 @@ describe("subject tools", () => {
     for (const f of [file, meta]) expect(fs.statSync(f).mode & 0o777).toBe(0o600);
     for (const d of [root, repos, dir, subjects]) fs.chmodSync(d, 0o755);
     for (const f of [file, meta]) fs.chmodSync(f, 0o644);
-    await call("resume", { target: repo, key: "first" });
+    await call("subject", { op: "resume", target: repo, key: "first" });
     for (const d of [root, repos, dir, subjects]) expect(fs.statSync(d).mode & 0o777).toBe(0o700);
     for (const f of [file, meta]) expect(fs.statSync(f).mode & 0o777).toBe(0o600);
   });
@@ -322,18 +321,18 @@ describe("subject tools", () => {
     const other = path.join(tmp, "other");
     fs.mkdirSync(other);
     git(other, "init");
-    await call("create_subject", { target: repo, name: "Keep", command: "coal" });
-    await call("create_subject", { target: other, name: "Remove", command: "sear" });
+    await call("record", { op: "create", target: repo, name: "Keep", command: "coal" });
+    await call("record", { op: "create", target: other, name: "Remove", command: "sear" });
     const identity = repositoryIdentity(other);
     const unfinished = path.join(root, "repos", "unfinished");
     fs.mkdirSync(unfinished);
     fs.rmSync(other, { recursive: true });
-    expect((await call("cleanup", { target: repo })).result.orphans).toEqual([identity]);
+    expect((await call("subject", { op: "cleanup", target: repo })).result.orphans).toEqual([identity]);
     expect(fs.existsSync(repoDir(identity))).toBe(true);
-    expect((await call("cleanup", { target: repo, confirm: true })).result.orphans).toEqual([identity]);
+    expect((await call("record", { op: "cleanup", target: repo, confirm: true })).result.orphans).toEqual([identity]);
     expect(fs.existsSync(repoDir(identity))).toBe(false);
     expect(fs.existsSync(unfinished)).toBe(true);
-    expect((await call("resume", { target: repo, key: "keep" })).refused).toBe(false);
+    expect((await call("subject", { op: "resume", target: repo, key: "keep" })).refused).toBe(false);
   });
 });
 

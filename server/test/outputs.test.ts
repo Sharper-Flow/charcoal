@@ -6,7 +6,6 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { createServer } from "../src/server.js";
-import { toolCall } from "./tool-call.js";
 
 let tmp: string, repo: string, version: string;
 let client: Client, server: ReturnType<typeof createServer>;
@@ -18,11 +17,10 @@ async function connect() {
   await server.connect(a); await client.connect(b);
 }
 const call = async (name: string, args: Record<string, unknown> = {}) => {
-  const request = toolCall(name, { target: repo, ...args });
-  const defaults = request.name === "subject" ? { key: "subject" }
-    : request.name === "record" && request.arguments.op === "create" ? {}
+  const defaults = name === "subject" ? { key: "subject" }
+    : name === "record" && args.op === "create" ? {}
       : { key: "subject", expectedVersion: version };
-  const response = await client.callTool({ ...request, arguments: { ...defaults, ...request.arguments } });
+  const response = await client.callTool({ name, arguments: { ...defaults, target: repo, ...args } });
   const value = response.structuredContent as any;
   if (value?.result?.version) version = value.result.version;
   return value;
@@ -33,12 +31,12 @@ beforeEach(async () => {
   execFileSync("git", ["init", "-q", repo]);
   beforeOutputCommit = undefined;
   await connect();
-  version = (await call("create_subject", { name: "Subject", command: "sear" })).result.version;
+  version = (await call("record", { op: "create", name: "Subject", command: "sear" })).result.version;
 });
 afterEach(async () => { await client.close(); await server.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
 
 it("refuses output proposal outside challenge", async () => {
-  expect((await call("propose_outputs")).reason).toBe("wrong_phase");
+  expect((await call("output", { op: "propose" })).reason).toBe("wrong_phase");
 });
 
 const stored = () => {
@@ -65,8 +63,8 @@ function challenge() {
     for (const c of s.records.concerns) Object.assign(c, { applicability: "applicable", disposition: "declined", reason: "Not needed" });
   });
 }
-const proposal = async (locations?: Record<string, string>) => (await call("propose_outputs", locations ? { locations } : {})).result;
-const confirm = async (bindingDigest: string) => call("confirm_final", { bindingDigest, userConfirmed: true });
+const proposal = async (locations?: Record<string, string>) => (await call("output", { op: "propose", ...(locations ? { locations } : {}) })).result;
+const confirm = async (bindingDigest: string) => call("output", { op: "confirm", bindingDigest, userConfirmed: true });
 const mkdir = (relative: string) => fs.mkdirSync(path.join(repo, relative), { recursive: true });
 
 it("uses defaults and renders every settled decision with one exact marker", async () => {
@@ -118,7 +116,7 @@ it.each(["/absolute", "a/../b", ".git/objects", "escape/outside", "C:relative", 
   challenge();
   if (value === "escape/outside") fs.symlinkSync(tmp, path.join(repo, "escape"), "junction");
   for (const kind of ["requirements", "design", "decisions"]) {
-    expect((await call("propose_outputs", { locations: { [kind]: value } })).reason).toBe("invalid_output_path");
+    expect((await call("output", { op: "propose", locations: { [kind]: value } })).reason).toBe("invalid_output_path");
   }
 });
 it("returns a unified diff for a marked file with changed content", async () => {
@@ -134,7 +132,7 @@ it("updates a confirmed marked file only when the original bytes still match", a
   const file = path.join(repo, "docs/specs/subject/requirements.md");
   fs.writeFileSync(file, "<!-- Charcoal: subject -->\r\nOld\r\n");
   const p = await proposal(); await confirm(p.bindingDigest);
-  expect((await call("write_outputs")).refused).toBe(false);
+  expect((await call("output", { op: "write" })).refused).toBe(false);
   expect(fs.readFileSync(file, "utf8")).toContain("A problem");
 });
 it("refuses replacing a new file identity even if its bytes match the prior output", async () => {
@@ -148,7 +146,7 @@ it("refuses replacing a new file identity even if its bytes match the prior outp
     fs.renameSync(file, `${file}.old`);
     fs.writeFileSync(file, prior);
   };
-  expect(await call("write_outputs")).toMatchObject({ reason: "output_changed", files: [{ status: "refused" }] });
+  expect(await call("output", { op: "write" })).toMatchObject({ reason: "output_changed", files: [{ status: "refused" }] });
   expect(fs.readFileSync(file, "utf8")).toBe(prior);
   expect(fs.existsSync(stored())).toBe(true);
 });
@@ -162,32 +160,32 @@ it("refuses a directory swapped during publication and does not touch the other 
     fs.renameSync(dir, `${dir}-old`);
     fs.symlinkSync(outside, dir, "junction");
   };
-  expect(await call("write_outputs")).toMatchObject({ reason: "invalid_output_path", files: [{ status: "refused" }] });
+  expect(await call("output", { op: "write" })).toMatchObject({ reason: "invalid_output_path", files: [{ status: "refused" }] });
   expect(fs.readdirSync(outside)).toEqual([]);
   expect(fs.existsSync(stored())).toBe(true);
 });
 it.each(["User text\n", "<!-- Charcoal: other -->\nOther\n"])("refuses output owned by someone else: %s", async content => {
   await challenge(); mkdir("docs/specs/subject");
   fs.writeFileSync(path.join(repo, "docs/specs/subject/requirements.md"), content);
-  expect((await call("propose_outputs")).reason).toBe("output_ownership");
+  expect((await call("output", { op: "propose" })).reason).toBe("output_ownership");
 });
 it("derives decision keys and refuses a collision with an existing decision", async () => {
-  await call("record_draft", { field: "problem", gap: true }); await call("sear_enter_clarify");
-  const first = await call("record_question", { text: "WHAT storage?", answer: "Files", quotedWording: "Files", settle: true });
+  await call("record", { op: "draft", field: "problem", gap: true }); await call("record", { op: "enter_clarify" });
+  const first = await call("record", { op: "question", text: "WHAT storage?", answer: "Files", quotedWording: "Files", settle: true });
   expect(first.result.settledDecisions[0].decisionKey).toBe("what-storage");
-  const collision = await call("record_question", { text: "What storage!", answer: "Db", quotedWording: "Db", settle: true });
+  const collision = await call("record", { op: "question", text: "What storage!", answer: "Db", quotedWording: "Db", settle: true });
   expect(collision).toMatchObject({ reason: "decision_key_collision", decision: { choice: "Files" } });
-  const supplied = await call("record_question", { text: "What storage!", answer: "Db", quotedWording: "Db", settle: true, decisionKey: "other-storage" });
+  const supplied = await call("record", { op: "question", text: "What storage!", answer: "Db", quotedWording: "Db", settle: true, decisionKey: "other-storage" });
   expect(supplied.result.settledDecisions[1].decisionKey).toBe("other-storage");
-  expect((await call("record_question", { text: "New", answer: "Db", settle: true, quotedWording: "Db", decisionKey: "../bad" })).reason).toBe("invalid_key");
+  expect((await call("record", { op: "question", text: "New", answer: "Db", settle: true, quotedWording: "Db", decisionKey: "../bad" })).reason).toBe("invalid_key");
 });
 it("shares a key across a superseded decision chain", async () => {
-  await call("record_draft", { field: "problem", gap: true }); await call("sear_enter_clarify");
-  const r = (await call("record_question", { text: "Which?", answer: "A", quotedWording: "A", settle: true, decisionKey: "choice" })).result;
-  await call("advance", { destination: "specify" });
-  await call("revisit", { destination: "clarify", decisionIds: [r.settledDecisions[0].id] });
-  expect((await call("answer_question", { id: r.records.questions[0].id, answer: "B", quotedWording: "B", settle: true, revisitDecision: r.settledDecisions[0].id, decisionKey: "different" })).reason).toBe("decision_key_conflict");
-  const changed = (await call("answer_question", { id: r.records.questions[0].id, answer: "B", quotedWording: "B", settle: true, revisitDecision: r.settledDecisions[0].id })).result;
+  await call("record", { op: "draft", field: "problem", gap: true }); await call("record", { op: "enter_clarify" });
+  const r = (await call("record", { op: "question", text: "Which?", answer: "A", quotedWording: "A", settle: true, decisionKey: "choice" })).result;
+  await call("record", { op: "advance", destination: "specify" });
+  await call("record", { op: "revisit", destination: "clarify", decisionIds: [r.settledDecisions[0].id] });
+  expect((await call("record", { op: "answer", id: r.records.questions[0].id, answer: "B", quotedWording: "B", settle: true, revisitDecision: r.settledDecisions[0].id, decisionKey: "different" })).reason).toBe("decision_key_conflict");
+  const changed = (await call("record", { op: "answer", id: r.records.questions[0].id, answer: "B", quotedWording: "B", settle: true, revisitDecision: r.settledDecisions[0].id })).result;
   expect(changed.records.decisions.map((d: any) => d.decisionKey)).toEqual(["choice", "choice"]);
   challenge();
   const p = await proposal();
@@ -196,20 +194,20 @@ it("shares a key across a superseded decision chain", async () => {
   expect(decision.content).toContain("## Superseded choice\n\nA\n");
 });
 it("renders the correction but not a candidate the user did not accept", async () => {
-  const original = (await call("submit_candidate", { question: "Which?", choice: "Unaccepted", rationale: "A suggestion", quotedWording: "Maybe" })).result.records.decisions[0];
-  expect((await call("agree", { id: original.id, choice: "Accepted", rationale: "Less work", quotedWording: "Use this" })).refused).toBe(false);
+  const original = (await call("record", { op: "candidate", question: "Which?", choice: "Unaccepted", rationale: "A suggestion", quotedWording: "Maybe" })).result.records.decisions[0];
+  expect((await call("record", { op: "agree", id: original.id, choice: "Accepted", rationale: "Less work", quotedWording: "Use this" })).refused).toBe(false);
   challenge();
   const p = await proposal();
   expect(p.files[2].content).toContain("Accepted");
   expect(p.files[2].content).not.toMatch(/Unaccepted|A suggestion|Maybe/);
 });
 it("lets a pending candidate choose a new key after a collision", async () => {
-  const submit = (question: string) => call("submit_candidate", { question, choice: "Example", rationale: "Simple", quotedWording: "Example", decisionKey: "choice" });
+  const submit = (question: string) => call("record", { op: "candidate", question, choice: "Example", rationale: "Simple", quotedWording: "Example", decisionKey: "choice" });
   const first = (await submit("First?")).result.records.decisions[0];
   const second = (await submit("Second?")).result.records.decisions[1];
-  await call("agree", { id: first.id });
-  expect((await call("agree", { id: second.id })).reason).toBe("decision_key_collision");
-  expect(await call("agree", { id: second.id, decisionKey: "second" })).toMatchObject({
+  await call("record", { op: "agree", id: first.id });
+  expect((await call("record", { op: "agree", id: second.id })).reason).toBe("decision_key_collision");
+  expect(await call("record", { op: "agree", id: second.id, decisionKey: "second" })).toMatchObject({
     refused: false, result: { settledDecisions: [{ decisionKey: "choice" }, { decisionKey: "second" }] },
   });
 });
@@ -217,7 +215,7 @@ it("refuses confirmation without the shown digest and explicit user confirmation
   challenge();
   const p = await proposal();
   expect((await confirm("wrong")).reason).toBe("stale_proposal");
-  expect((await call("confirm_final", { bindingDigest: p.bindingDigest, userConfirmed: false })).reason).toBe("confirmation_required");
+  expect((await call("output", { op: "confirm", bindingDigest: p.bindingDigest, userConfirmed: false })).reason).toBe("confirmation_required");
 });
 it.each([
   ["confirmation_phase", (s: any) => { s.phase = "design"; }],
@@ -235,14 +233,14 @@ it.each([
 });
 it("refuses final confirmation for an unanswered question added during challenge", async () => {
   challenge();
-  await call("record_question", { text: "Can we support larger files?" });
+  await call("record", { op: "question", text: "Can we support larger files?" });
   const p = await proposal();
   expect((await confirm(p.bindingDigest)).reason).toBe("decision_open");
 });
 it("invalidates a proposal on both a record edit and a change to a bound prior file", async () => {
   challenge();
   let p = await proposal();
-  expect((await call("record_concern", { id: "logging", applicability: "applicable", disposition: "declined", reason: "New reason not used in rendering" })).refused).toBe(false);
+  expect((await call("record", { op: "concern", id: "logging", applicability: "applicable", disposition: "declined", reason: "New reason not used in rendering" })).refused).toBe(false);
   expect((await confirm(p.bindingDigest)).reason).toBe("stale_proposal");
   p = await proposal(); mkdir("docs/specs/subject");
   fs.writeFileSync(path.join(repo, p.files[0].path), "unexpected");
@@ -256,7 +254,7 @@ it("writes the bound files, verifies them and removes recovery state without cha
   expect((await confirm(p.bindingDigest)).refused).toBe(false);
   await client.close(); await server.close();
   await connect();
-  const done = await call("write_outputs");
+  const done = await call("output", { op: "write" });
   expect(done.result.files).toHaveLength(p.files.length);
   for (const file of p.files) expect(fs.readFileSync(path.join(repo, file.path), "utf8")).toBe(file.content);
   expect(fs.existsSync(stored())).toBe(false);
@@ -271,22 +269,22 @@ it("refuses confirmation and writing in another worktree of the same repository"
   git("worktree", "add", "--quiet", "--detach", other);
   challenge();
   const p = await proposal();
-  expect((await call("confirm_final", { target: other, bindingDigest: p.bindingDigest, userConfirmed: true })).reason).toBe("stale_proposal");
+  expect((await call("output", { op: "confirm", target: other, bindingDigest: p.bindingDigest, userConfirmed: true })).reason).toBe("stale_proposal");
   expect((await confirm(p.bindingDigest)).refused).toBe(false);
-  expect((await call("write_outputs", { target: other })).reason).toBe("not_confirmed");
+  expect((await call("output", { op: "write", target: other })).reason).toBe("not_confirmed");
   expect(fs.existsSync(path.join(other, p.files[0].path))).toBe(false);
-  expect((await call("write_outputs")).refused).toBe(false);
+  expect((await call("output", { op: "write" })).refused).toBe(false);
 });
 it("retains confirmation after a write failure and resumes missing files without confirmation", async () => {
   await challenge(); const p = await proposal(); await confirm(p.bindingDigest);
   beforeOutputCommit = file => { if (path.basename(file) === "design.md") throw new Error("disk error"); };
-  const failed = await call("write_outputs");
+  const failed = await call("output", { op: "write" });
   expect(failed).toMatchObject({ reason: "output_write_failed", files: [{ status: "written" }, { status: "refused" }] });
   expect(JSON.parse(fs.readFileSync(stored(), "utf8")).records.proposal.status).toBe("confirmed");
   beforeOutputCommit = undefined;
   await client.close(); await server.close();
   await connect();
-  const completed = await call("write_outputs");
+  const completed = await call("output", { op: "write" });
   expect(completed.result.files[0].status).toBe("already_written");
   for (const file of p.files) expect(fs.readFileSync(path.join(repo, file.path), "utf8")).toBe(file.content);
   expect(fs.existsSync(stored())).toBe(false);
@@ -296,43 +294,43 @@ it("retains confirmation when written bytes fail verification", async () => {
   beforeOutputCommit = file => {
     if (path.basename(file) === "design.md") fs.writeFileSync(path.join(repo, p.files[0].path), "incorrect bytes");
   };
-  const failed = await call("write_outputs");
+  const failed = await call("output", { op: "write" });
   expect(failed.reason).toBe("output_write_failed");
   expect(failed.files.filter((f: any) => f.path === p.files[0].path)).toEqual([{ path: p.files[0].path, status: "refused", reason: "output_write_failed" }]);
   expect(JSON.parse(fs.readFileSync(stored(), "utf8")).records.proposal.status).toBe("confirmed");
 });
 it("refuses a stale expected version at final confirmation", async () => {
   await challenge(); const before = version; const p = await proposal();
-  expect((await call("confirm_final", { expectedVersion: before, bindingDigest: p.bindingDigest, userConfirmed: true })).reason).toBe("stale_version");
+  expect((await call("output", { op: "confirm", expectedVersion: before, bindingDigest: p.bindingDigest, userConfirmed: true })).reason).toBe("stale_version");
 });
 it("derives fallback and bounded keys for candidate and question decisions", async () => {
-  const candidate = (await call("submit_candidate", { question: "Candidate?", choice: "Yes", rationale: "Good", quotedWording: "Yes", decisionKey: "supplied" })).result.records.decisions[0];
-  const agreed = await call("agree", { id: candidate.id });
+  const candidate = (await call("record", { op: "candidate", question: "Candidate?", choice: "Yes", rationale: "Good", quotedWording: "Yes", decisionKey: "supplied" })).result.records.decisions[0];
+  const agreed = await call("record", { op: "agree", id: candidate.id });
   expect(agreed.result.settledDecisions[0].decisionKey).toBe("supplied");
-  await call("record_draft", { field: "problem", gap: true }); await call("sear_enter_clarify");
-  const fallback = await call("record_question", { text: "☃", answer: "Yes", settle: true, quotedWording: "Yes" });
+  await call("record", { op: "draft", field: "problem", gap: true }); await call("record", { op: "enter_clarify" });
+  const fallback = await call("record", { op: "question", text: "☃", answer: "Yes", settle: true, quotedWording: "Yes" });
   expect(fallback.result.settledDecisions[1].decisionKey).toBe("decision");
-  const long = await call("record_question", { text: "a".repeat(45), answer: "Yes", settle: true, quotedWording: "Yes" });
+  const long = await call("record", { op: "question", text: "a".repeat(45), answer: "Yes", settle: true, quotedWording: "Yes" });
   expect(long.result.settledDecisions[2].decisionKey).toBe("a".repeat(40));
 });
 it("refuses writing before explicit confirmation", async () => {
   await challenge(); await proposal();
-  expect((await call("write_outputs")).reason).toBe("not_confirmed");
+  expect((await call("output", { op: "write" })).reason).toBe("not_confirmed");
 });
 it("refuses stored output bytes that no longer match the confirmed digest", async () => {
   await challenge(); const p = await proposal(); await confirm(p.bindingDigest);
   const subject = JSON.parse(fs.readFileSync(stored(), "utf8"));
   subject.records.proposal.files[0].content = "unconfirmed replacement";
   fs.writeFileSync(stored(), JSON.stringify(subject));
-  expect((await call("write_outputs")).reason).toBe("not_confirmed");
+  expect((await call("output", { op: "write" })).reason).toBe("not_confirmed");
   expect(fs.existsSync(path.join(repo, p.files[0].path))).toBe(false);
 });
 it("refuses a changed file during recovery", async () => {
   await challenge(); const p = await proposal(); await confirm(p.bindingDigest);
   beforeOutputCommit = file => { if (path.basename(file) === "design.md") throw new Error("disk error"); };
-  await call("write_outputs");
+  await call("output", { op: "write" });
   fs.writeFileSync(path.join(repo, p.files[0].path), "<!-- Charcoal: subject -->\nchanged\n");
-  expect((await call("write_outputs")).reason).toBe("output_changed");
+  expect((await call("output", { op: "write" })).reason).toBe("output_changed");
   expect(fs.existsSync(stored())).toBe(true);
 });
 it("refuses arbitrary output kinds or supplied Markdown", async () => {

@@ -7,26 +7,53 @@ import { defaultStateRoot } from "../src/repository.js";
 import { Store } from "../src/store.js";
 import { grantsOnlyUser, otherPrincipals, parseIcacls, parseWhoami, windowsExecutable } from "../src/windows-acl.js";
 
-it("parses the final SID field rather than a SID-shaped account name", () => {
-  expect(parseWhoami('"DOMAIN\\S-1-5-32","S-1-5-21-101-202-303-1001"\r\n'))
-    .toEqual({ name: "DOMAIN\\S-1-5-32", sid: "S-1-5-21-101-202-303-1001" });
+it("reads SID trustees and rights from a saved UTF-16LE security descriptor", () => {
+  const saved = Buffer.from("C:\\Utilisateurs\\Élodie\\state\r\nD:PAI(A;OICI;FA;;;S-1-5-21-42)(A;ID;FR;;;S-1-1-0)\r\n", "utf16le");
+  const acl = parseIcacls(saved);
+  expect(acl.entries).toEqual([
+    { principal: "S-1-5-21-42", permissions: "FA", flags: "OICI", type: "A" },
+    { principal: "S-1-1-0", permissions: "FR", flags: "ID", type: "A" },
+  ]);
 });
 
-it("classifies localized ACL entries and refuses inherited and denied rights", () => {
-  const root = "C:\\state";
-  const user = { name: "CONTOSO\\Jane Doe", sid: "S-1-5-21-42" };
-  const entries = parseIcacls([
-    `${root} CONTOSO\\Jane Doe:(OI)(CI)(F)`,
-    "  VORDEFINIERT\\Administratoren:(I)(F)",
-    "  NT-AUTORITÄT\\SYSTEM:(DENY)(R)",
-    "  S-1-1-0:(R)",
-  ].join("\r\n"), root);
-  expect(otherPrincipals(entries, user)).toEqual(["VORDEFINIERT\\Administratoren", "NT-AUTORITÄT\\SYSTEM", "S-1-1-0"]);
-  expect(grantsOnlyUser(entries, user)).toBe(false);
-  expect(grantsOnlyUser([entries[0]], user)).toBe(true);
-  expect(grantsOnlyUser([{ ...entries[0], permissions: "(I)(OI)(CI)(F)" }], user)).toBe(false);
-  expect(grantsOnlyUser([entries[0], { ...entries[0], permissions: "(DENY)(R)" }], user)).toBe(false);
-  expect(grantsOnlyUser([{ principal: "*S-1-5-21-42", permissions: "(OI)(CI)(F)" }], user)).toBe(true);
+it("resolves fixed SDDL aliases to SIDs and retains unresolvable aliases", () => {
+  const acl = parseIcacls(Buffer.from("state\r\nD:P(A;OICI;FA;;;SY)(A;;FR;;;BA)(A;;FR;;;BU)(A;;FR;;;WD)(A;;FR;;;AU)(A;;FR;;;CO)(A;;FR;;;OW)(A;;FR;;;PU)(A;;FR;;;IU)(A;;FR;;;NS)(A;;FR;;;LS)(A;;FR;;;AN)(A;;FR;;;BG)(A;;FR;;;HO)(A;;FR;;;DA)(A;;FR;;;LA)\r\n", "utf16le"));
+  expect(acl.entries.map(entry => entry.principal)).toEqual([
+    "S-1-5-18", "S-1-5-32-544", "S-1-5-32-545", "S-1-1-0", "S-1-5-11",
+    "S-1-3-0", "S-1-3-4", "S-1-5-32-547", "S-1-5-4", "S-1-5-20",
+    "S-1-5-19", "S-1-5-7", "S-1-5-32-546", "S-1-5-32-584", "DA", "LA",
+  ]);
+});
+
+it.each([
+  ["LA", "S-1-5-21-10-20-30-500", "S-1-5-21-10-20-30-500"],
+  ["LA", "S-1-5-21-10-20-30-1001", "S-1-5-21-10-20-30-500"],
+  ["LG", "S-1-5-21-10-20-30-501", "S-1-5-21-10-20-30-501"],
+  ["LG", "S-1-5-21-10-20-30-1001", "S-1-5-21-10-20-30-501"],
+  ["LA", "S-1-5-18", "LA"],
+  ["LG", "S-1-5-18", "LG"],
+])("resolves %s against user SID %s", (alias, user, expected) => {
+  const saved = Buffer.from(`state\r\nD:P(A;OICI;FA;;;${alias})\r\n`, "utf16le");
+  expect(parseIcacls(saved, user).entries[0].principal).toBe(expected);
+});
+
+it("parses the final SID field rather than a SID-shaped account name", () => {
+  expect(parseWhoami('"DOMAIN\\S-1-5-32","S-1-5-21-101-202-303-1001"\r\n'))
+    .toEqual("S-1-5-21-101-202-303-1001");
+});
+
+it("classifies SID entries and refuses inherited and denied rights", () => {
+  const user = "S-1-5-21-42";
+  const parse = (sddl: string) => parseIcacls(Buffer.from(`state\r\n${sddl}\r\n`, "utf16le"));
+  const acl = parse("D:P(A;OICI;FA;;;S-1-5-21-42)(A;ID;FA;;;BA)(D;;FR;;;SY)(A;;FR;;;WD)");
+  expect(otherPrincipals(acl.entries, user)).toEqual(["S-1-5-32-544", "S-1-5-18", "S-1-1-0"]);
+  expect(grantsOnlyUser(acl, user)).toBe(false);
+  expect(grantsOnlyUser(parse("D:P(A;OICI;FA;;;S-1-5-21-42)"), user)).toBe(true);
+  expect(grantsOnlyUser(parse("D:P(A;OICIID;FA;;;S-1-5-21-42)"), user)).toBe(false);
+  expect(grantsOnlyUser(parse("D:P(A;OICI;FA;;;S-1-5-21-42)(D;;FR;;;S-1-5-21-42)"), user)).toBe(false);
+  expect(grantsOnlyUser(parse("D:AI(A;OICI;FA;;;S-1-5-21-42)"), user)).toBe(false);
+  expect(grantsOnlyUser(parse("D:P(A;OICIIO;FA;;;S-1-5-21-42)"), user)).toBe(false);
+  expect(grantsOnlyUser(parse("D:P(A;OICI;FA;;;S-1-5-21-42)S:(ML;;NW;;;ME)"), user)).toBe(true);
 });
 
 it.skipIf(process.platform !== "win32")("protects the Windows state root for the current user only", () => {
@@ -45,14 +72,17 @@ it.skipIf(process.platform !== "win32")("protects the Windows state root for the
     const user = execFileSync(windowsExecutable("whoami.exe"), ["/user", "/fo", "csv", "/nh"], { encoding: "utf8" });
     const identity = parseWhoami(user);
 
-    const output = execFileSync(icacls, [root], { encoding: "utf8" });
-    const entries = parseIcacls(output, root);
-    expect(output).not.toContain("(I)");
-    expect(entries.length).toBeGreaterThan(0);
-    expect(entries.map((entry) => entry.permissions)).not.toContainEqual(expect.stringContaining("(I)"));
-
-    const allowed = [identity.name, identity.sid, `*${identity.sid}`].map((value) => value.toUpperCase());
-    expect(entries.every((entry) => allowed.includes(entry.principal.toUpperCase()))).toBe(true);
+    const saved = path.join(tmp, "acl.txt");
+    execFileSync(icacls, [root, "/save", saved], { stdio: "pipe" });
+    const raw = fs.readFileSync(saved);
+    const text = raw.toString("utf16le");
+    const acl = parseIcacls(raw, identity);
+    expect(text).toMatch(/D:P/);
+    expect(text).not.toMatch(/\([^;]+;[^;]*ID/);
+    expect(acl.entries.length).toBeGreaterThan(0);
+    expect(acl.entries.map(entry => entry.flags)).not.toContainEqual(expect.stringContaining("ID"));
+    expect(acl.entries.every(entry => entry.principal === identity)).toBe(true);
+    expect(grantsOnlyUser(acl, identity)).toBe(true);
   } finally {
     if (previous === undefined) delete process.env.LOCALAPPDATA;
     else process.env.LOCALAPPDATA = previous;

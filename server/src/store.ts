@@ -36,24 +36,37 @@ export class Store {
   constructor(readonly root: string, private now: () => Date = () => new Date(), private staleMs = 30_000) {}
 
   private windowsAcl(dir: string): void {
-    let entries: ReturnType<typeof parseIcacls> = [];
+    let entries: ReturnType<typeof parseIcacls>["entries"] = [];
+    const temp = path.join(path.dirname(dir), `.charcoal-acl-${randomUUID()}.txt`);
     try {
       const user = currentWindowsUser();
       const icacls = windowsExecutable("icacls.exe");
-      execFileSync(icacls, [dir, "/inheritance:r", "/grant:r", `*${user.sid}:(OI)(CI)F`], { stdio: "pipe" });
-      const read = () => parseIcacls(execFileSync(icacls, [dir], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }), dir);
-      entries = read();
+      execFileSync(icacls, [dir, "/inheritance:r", "/grant:r", `*${user}:(OI)(CI)F`], { stdio: "pipe" });
+      const read = () => {
+        execFileSync(icacls, [dir, "/save", temp], { stdio: "pipe" });
+        return parseIcacls(fs.readFileSync(temp), user);
+      };
+      let acl = read();
+      entries = acl.entries;
       const others = otherPrincipals(entries, user);
       if (others.length) {
-        const principals = others.map((principal) => /^S-1-(?:\d+-)*\d+$/i.test(principal) ? `*${principal}` : principal);
+        if (others.some(principal => !/^S-1-(?:\d+-)*\d+$/i.test(principal))) throw new Error("Cannot resolve a state directory trustee SID.");
+        const principals = others.map(principal => `*${principal}`);
         execFileSync(icacls, [dir, "/remove", ...principals], { stdio: "pipe" });
       }
-      entries = read();
-      if (!grantsOnlyUser(entries, user)) {
+      acl = read();
+      entries = acl.entries;
+      if (!grantsOnlyUser(acl, user)) {
         throw new Error("State directory ACL is not restricted to the current user.");
       }
     } catch (error) {
       throw new Refusal("state_acl_failed", `Cannot establish user-only state access: ${error instanceof Error ? error.message : String(error)}`, { entries });
+    } finally {
+      try { fs.unlinkSync(temp); } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
+          throw new Refusal("state_acl_failed", `Cannot remove temporary ACL file: ${error instanceof Error ? error.message : String(error)}`, { entries });
+        }
+      }
     }
   }
 

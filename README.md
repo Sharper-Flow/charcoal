@@ -16,7 +16,7 @@ The intended output depends on the project and the decisions its user makes; Cha
 
 ## Hosts
 
-`/sear` runs on Claude Code CLI and OpenCode v2 CLI. The goal is equivalent behavior across both, not a separate product for each host.
+`/sear` runs on OpenCode v2 CLI. Its Claude Code entry follows the documented skill and hook mechanisms, but has not been run there. The goal is equivalent behavior across both, not a separate product for each host.
 
 ## Installation
 
