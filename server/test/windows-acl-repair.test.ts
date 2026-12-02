@@ -4,12 +4,12 @@ import path from "node:path";
 import { expect, it, vi } from "vitest";
 import { Store } from "../src/store.js";
 
-const acl = vi.hoisted(() => ({ extra: true, denyRemoval: false, trustee: "WD" }));
+const acl = vi.hoisted(() => ({ extra: true, denyRemoval: false, trustee: "WD", removed: [] as string[] }));
 vi.mock("node:child_process", () => ({
   execFileSync: (file: string, args: string[]) => {
     if (file.toLowerCase().endsWith("whoami.exe")) return '"CONTOSO\\Jane Doe","S-1-5-21-42"\r\n';
     if (args.includes("/remove")) {
-      if (!args.includes("*S-1-1-0")) throw new Error("Raw SIDs require a star.");
+      acl.removed = args.slice(args.indexOf("/remove") + 1);
       if (acl.denyRemoval) throw new Error("Removal denied.");
       acl.extra = false;
       return "";
@@ -31,11 +31,13 @@ it("repairs an existing root with an explicit extra principal before accessing s
     acl.extra = true;
     acl.denyRemoval = false;
     acl.trustee = "WD";
+    acl.removed = [];
     Object.defineProperty(process, "platform", { value: "win32" });
     process.env.SystemRoot = "C:\\Windows";
     const root = path.join(tmp, "state");
     fs.mkdirSync(root);
     expect(new Store(root).list("identity")).toEqual([]);
+    expect(acl.removed).toEqual(["*S-1-1-0"]);
   } finally {
     Object.defineProperty(process, "platform", originalPlatform);
     if (originalRoot === undefined) delete process.env.SystemRoot;
@@ -52,6 +54,7 @@ it("reports remaining entries when removing an extra principal fails", () => {
     acl.extra = true;
     acl.denyRemoval = true;
     acl.trustee = "WD";
+    acl.removed = [];
     Object.defineProperty(process, "platform", { value: "win32" });
     process.env.SystemRoot = "C:\\Windows";
     expect(() => new Store(path.join(tmp, "state")).list("identity")).toThrow(
@@ -63,6 +66,7 @@ it("reports remaining entries when removing an extra principal fails", () => {
         ] },
       }),
     );
+    expect(acl.removed).toEqual(["*S-1-1-0"]);
   } finally {
     Object.defineProperty(process, "platform", originalPlatform);
     if (originalRoot === undefined) delete process.env.SystemRoot;
@@ -79,6 +83,7 @@ it("refuses and reports an unresolvable trustee alias", () => {
     acl.extra = true;
     acl.denyRemoval = false;
     acl.trustee = "DA";
+    acl.removed = [];
     Object.defineProperty(process, "platform", { value: "win32" });
     process.env.SystemRoot = "C:\\Windows";
     expect(() => new Store(path.join(tmp, "state")).list("identity")).toThrow(
@@ -87,6 +92,7 @@ it("refuses and reports an unresolvable trustee alias", () => {
       ]) } }),
     );
     expect(fs.existsSync(path.join(tmp, "state", "repos"))).toBe(false);
+    expect(acl.removed).toEqual([]);
   } finally {
     Object.defineProperty(process, "platform", originalPlatform);
     if (originalRoot === undefined) delete process.env.SystemRoot;

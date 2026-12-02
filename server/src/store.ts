@@ -44,7 +44,7 @@ export class Store {
       execFileSync(icacls, [dir, "/inheritance:r", "/grant:r", `*${user}:(OI)(CI)F`], { stdio: "pipe" });
       const read = () => {
         execFileSync(icacls, [dir, "/save", temp], { stdio: "pipe" });
-        return parseIcacls(fs.readFileSync(temp));
+        return parseIcacls(fs.readFileSync(temp), user);
       };
       let acl = read();
       entries = acl.entries;

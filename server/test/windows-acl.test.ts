@@ -25,6 +25,18 @@ it("resolves fixed SDDL aliases to SIDs and retains unresolvable aliases", () =>
   ]);
 });
 
+it.each([
+  ["LA", "S-1-5-21-10-20-30-500", "S-1-5-21-10-20-30-500"],
+  ["LA", "S-1-5-21-10-20-30-1001", "S-1-5-21-10-20-30-500"],
+  ["LG", "S-1-5-21-10-20-30-501", "S-1-5-21-10-20-30-501"],
+  ["LG", "S-1-5-21-10-20-30-1001", "S-1-5-21-10-20-30-501"],
+  ["LA", "S-1-5-18", "LA"],
+  ["LG", "S-1-5-18", "LG"],
+])("resolves %s against user SID %s", (alias, user, expected) => {
+  const saved = Buffer.from(`state\r\nD:P(A;OICI;FA;;;${alias})\r\n`, "utf16le");
+  expect(parseIcacls(saved, user).entries[0].principal).toBe(expected);
+});
+
 it("parses the final SID field rather than a SID-shaped account name", () => {
   expect(parseWhoami('"DOMAIN\\S-1-5-32","S-1-5-21-101-202-303-1001"\r\n'))
     .toEqual("S-1-5-21-101-202-303-1001");

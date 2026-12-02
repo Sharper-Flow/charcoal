@@ -28,7 +28,7 @@ export function windowsExecutable(name: "whoami.exe" | "icacls.exe"): string {
   return path.win32.join(root, "System32", name);
 }
 
-export function parseIcacls(bytes: Buffer): SavedAcl {
+export function parseIcacls(bytes: Buffer, userSid?: string): SavedAcl {
   if (bytes.length % 2 !== 0) throw new Error("Invalid UTF-16LE ACL file.");
   const lines = bytes.toString("utf16le").replace(/^\uFEFF/, "").split(/\r?\n/);
   const descriptors = lines.filter(line => line.startsWith("D:"));
@@ -44,7 +44,12 @@ export function parseIcacls(bytes: Buffer): SavedAcl {
     const fields = ace[1].split(";");
     if (fields.length !== 6 || !fields[5] || !fields[2] || fields[3] || fields[4]) throw new Error("Unsupported state directory ACL entry.");
     const principal = fields[5].toUpperCase();
-    entries.push({ type: fields[0], flags: fields[1], permissions: fields[2], principal: aliases[principal] ?? principal });
+    // A domain user's prefix can differ from the machine's. Removing that SID
+    // then leaves the ACE in place, so the subsequent verification fails closed.
+    const prefix = userSid?.toUpperCase().match(/^(S-1-5-21-\d+-\d+-\d+)-\d+$/)?.[1];
+    const localSid = prefix && (principal === "LA" || principal === "LG")
+      ? `${prefix}-${principal === "LA" ? "500" : "501"}` : undefined;
+    entries.push({ type: fields[0], flags: fields[1], permissions: fields[2], principal: aliases[principal] ?? localSid ?? principal });
     remaining = remaining.slice(ace[0].length);
   }
   return { protected: header[1].includes("P"), entries };
