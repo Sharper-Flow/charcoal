@@ -5,7 +5,8 @@ export type AclEntry = { principal: string; permissions: string; flags: string; 
 export type SavedAcl = { protected: boolean; entries: AclEntry[] };
 
 // https://learn.microsoft.com/en-us/windows/win32/secauthz/sid-strings
-// Only machine-independent aliases are resolved; all others must fail closed.
+// This table lists only machine-independent aliases. LA and LG are resolved
+// below; all other aliases stay unresolved and must fail closed.
 const aliases: Record<string, string> = {
   AA: "S-1-5-32-579", AC: "S-1-15-2-1", AN: "S-1-5-7", AO: "S-1-5-32-548",
   AU: "S-1-5-11", BA: "S-1-5-32-544", BG: "S-1-5-32-546", BO: "S-1-5-32-551",
