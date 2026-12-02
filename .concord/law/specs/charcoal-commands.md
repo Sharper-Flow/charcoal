@@ -15,7 +15,7 @@
 
 All three commands must investigate facts the repository or conversation can establish rather than ask the user for them. Each question must concern a decision evidence cannot settle and offer a recommended answer and its consequence. When one answer shapes the next question, Charcoal must ask that question alone; Charcoal may group questions known to be independent. The [research and elicitation loop](../../docs/research/agentic-coding-context/08-research-and-elicitation-loops.md) and [elicitation methods](../../docs/research/agentic-coding-context/11-elicitation-methods.md) explain the distinction.
 
-Charcoal must raise applicable cross-cutting concerns even when the user did not mention them. These include logging, error handling, security, observability, testing, data migration, and context security, including untrusted content and overshared sensitive data. Before a command closes, each applicable concern must be decided or explicitly declined.
+Charcoal must raise applicable cross-cutting concerns even when the user did not mention them. These include logging; error handling; security; observability; testing; data migration; context security (untrusted content and overshared sensitive data); and agent context cost, meaning the tool definitions, skill text and instruction text an agent host loads up front rather than on demand. Before a command closes, each applicable concern must be decided or explicitly declined.
 
 Charcoal must record settled answers as decisions, not as a transcript, preserving the user's wording where it binds. Knowledge Charcoal helps write must give each fact one home and point other documents to it; rules must carry only their core meaning. Charcoal must not prescribe branches, worktrees or other git mechanics.
 
