@@ -76,7 +76,7 @@ it.skipIf(process.platform !== "win32")("protects the Windows state root for the
     execFileSync(icacls, [root, "/save", saved], { stdio: "pipe" });
     const raw = fs.readFileSync(saved);
     const text = raw.toString("utf16le");
-    const acl = parseIcacls(raw);
+    const acl = parseIcacls(raw, identity);
     expect(text).toMatch(/D:P/);
     expect(text).not.toMatch(/\([^;]+;[^;]*ID/);
     expect(acl.entries.length).toBeGreaterThan(0);

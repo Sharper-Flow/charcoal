@@ -2,7 +2,7 @@
 
 The server checks recorded assertions, not their semantic truth. Tests in `engine.test.ts` also assert that the target repository is unchanged.
 
-Engine, output and server tests call the MCP `subject`, `record` or `output` tool, mostly through the operation mapping in `tool-call.ts`. `separates effect families and validates operation-specific fields` checks effect annotations, discriminated input validation including unknown and missing operations, and matching text and structured results.
+Engine, output and server tests call the MCP `subject`, `record` or `output` tool with its operation. `separates effect families and validates operation-specific fields` checks effect annotations, discriminated input validation including unknown and missing operations, and matching text and structured results.
 `advertises a flat typed schema for every tool operation field` checks the host-facing schema, including array item and nested object types and the absence of property defaults; `returns specific structured refusals for invalid operation fields` checks strict per-operation validation, its `invalid_input` refusal and JSON text parity.
 
 | Specification obligation | Evidence |
