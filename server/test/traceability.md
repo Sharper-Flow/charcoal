@@ -42,4 +42,4 @@ Engine, output and server tests call the MCP `subject`, `record` or `output` too
 
 | Store refusal | Evidence |
 | --- | --- |
-| `state_acl_failed` | Windows-only `refuses state access when SystemRoot is missing or relative` checks refusal before repository state is created; Windows CI runs the test. Command failures and unexpected ACL entries also refuse, but do not yet have separate injected-failure tests. |
+| `state_acl_failed` | `reports remaining entries when removing an extra principal fails` uses a command stand-in to check refusal details; Windows-only `refuses state access when SystemRoot is missing or relative` checks refusal before repository state is created. The store removes other principals and refuses if it cannot establish protection. |

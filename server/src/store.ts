@@ -5,7 +5,7 @@ import path from "node:path";
 import { Refusal } from "./errors.js";
 import { withSubjectLock } from "./lock.js";
 import { initialRecords } from "./engine.js";
-import { currentWindowsUser, parseIcacls, windowsExecutable } from "./windows-acl.js";
+import { currentWindowsUser, grantsOnlyUser, otherPrincipals, parseIcacls, windowsExecutable } from "./windows-acl.js";
 
 export interface Subject {
   schemaVersion: 1;
@@ -36,21 +36,24 @@ export class Store {
   constructor(readonly root: string, private now: () => Date = () => new Date(), private staleMs = 30_000) {}
 
   private windowsAcl(dir: string): void {
+    let entries: ReturnType<typeof parseIcacls> = [];
     try {
-      const { name, sid } = currentWindowsUser();
+      const user = currentWindowsUser();
       const icacls = windowsExecutable("icacls.exe");
-      execFileSync(icacls, [dir, "/inheritance:r", "/grant:r", `*${sid}:(OI)(CI)F`], { stdio: "pipe" });
-      const output = execFileSync(icacls, [dir], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
-      const entries = parseIcacls(output, dir);
-      const principals = new Set([sid.toUpperCase(), `*${sid.toUpperCase()}`, name.toUpperCase()]);
-      if (!entries.length ||
-          entries.some((entry) => entry.permissions.includes("(I)") || entry.permissions.includes("(DENY)")) ||
-          entries.some((entry) => !principals.has(entry.principal.toUpperCase())) ||
-          !entries.some((entry) => ["(F)", "(OI)", "(CI)"].every((flag) => entry.permissions.includes(flag)))) {
+      execFileSync(icacls, [dir, "/inheritance:r", "/grant:r", `*${user.sid}:(OI)(CI)F`], { stdio: "pipe" });
+      const read = () => parseIcacls(execFileSync(icacls, [dir], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }), dir);
+      entries = read();
+      const others = otherPrincipals(entries, user);
+      if (others.length) {
+        const principals = others.map((principal) => /^S-1-(?:\d+-)*\d+$/i.test(principal) ? `*${principal}` : principal);
+        execFileSync(icacls, [dir, "/remove", ...principals], { stdio: "pipe" });
+      }
+      entries = read();
+      if (!grantsOnlyUser(entries, user)) {
         throw new Error("State directory ACL is not restricted to the current user.");
       }
     } catch (error) {
-      throw new Refusal("state_acl_failed", `Cannot establish user-only state access: ${error instanceof Error ? error.message : String(error)}`);
+      throw new Refusal("state_acl_failed", `Cannot establish user-only state access: ${error instanceof Error ? error.message : String(error)}`, { entries });
     }
   }
 

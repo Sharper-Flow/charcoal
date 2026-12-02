@@ -5,11 +5,28 @@ import path from "node:path";
 import { expect, it } from "vitest";
 import { defaultStateRoot } from "../src/repository.js";
 import { Store } from "../src/store.js";
-import { parseIcacls, parseWhoami, windowsExecutable } from "../src/windows-acl.js";
+import { grantsOnlyUser, otherPrincipals, parseIcacls, parseWhoami, windowsExecutable } from "../src/windows-acl.js";
 
 it("parses the final SID field rather than a SID-shaped account name", () => {
   expect(parseWhoami('"DOMAIN\\S-1-5-32","S-1-5-21-101-202-303-1001"\r\n'))
     .toEqual({ name: "DOMAIN\\S-1-5-32", sid: "S-1-5-21-101-202-303-1001" });
+});
+
+it("classifies localized ACL entries and refuses inherited and denied rights", () => {
+  const root = "C:\\state";
+  const user = { name: "CONTOSO\\Jane Doe", sid: "S-1-5-21-42" };
+  const entries = parseIcacls([
+    `${root} CONTOSO\\Jane Doe:(OI)(CI)(F)`,
+    "  VORDEFINIERT\\Administratoren:(I)(F)",
+    "  NT-AUTORITÄT\\SYSTEM:(DENY)(R)",
+    "  S-1-1-0:(R)",
+  ].join("\r\n"), root);
+  expect(otherPrincipals(entries, user)).toEqual(["VORDEFINIERT\\Administratoren", "NT-AUTORITÄT\\SYSTEM", "S-1-1-0"]);
+  expect(grantsOnlyUser(entries, user)).toBe(false);
+  expect(grantsOnlyUser([entries[0]], user)).toBe(true);
+  expect(grantsOnlyUser([{ ...entries[0], permissions: "(I)(OI)(CI)(F)" }], user)).toBe(false);
+  expect(grantsOnlyUser([entries[0], { ...entries[0], permissions: "(DENY)(R)" }], user)).toBe(false);
+  expect(grantsOnlyUser([{ principal: "*S-1-5-21-42", permissions: "(OI)(CI)(F)" }], user)).toBe(true);
 });
 
 it.skipIf(process.platform !== "win32")("protects the Windows state root for the current user only", () => {
@@ -22,6 +39,7 @@ it.skipIf(process.platform !== "win32")("protects the Windows state root for the
     process.env.LOCALAPPDATA = tmp;
     const root = defaultStateRoot();
     fs.mkdirSync(root);
+    execFileSync(icacls, [root, "/grant:r", "*S-1-1-0:(R)"], { stdio: "pipe" });
     new Store(root).list("identity");
 
     const user = execFileSync(windowsExecutable("whoami.exe"), ["/user", "/fo", "csv", "/nh"], { encoding: "utf8" });
