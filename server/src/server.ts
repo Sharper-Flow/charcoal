@@ -114,7 +114,7 @@ export function createServer(options: { stateRoot?: string; now?: () => Date; be
       editable(s); return { ...s, name: args.name };
     });
     return view((await store.mutate(id, args.key, args.expectedVersion, subject => {
-      editable(subject); return operate(subject, args.op === "rework" ? "rework_record" : args.op, args);
+      editable(subject); return operate(subject, args.op, args);
     }))!);
   }));
   const outputSchema = z.discriminatedUnion("op", [

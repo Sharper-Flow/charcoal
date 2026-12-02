@@ -4,7 +4,7 @@ import path from "node:path";
 import { expect, it, vi } from "vitest";
 import { Store } from "../src/store.js";
 
-const acl = vi.hoisted(() => ({ extra: true, denyRemoval: false }));
+const acl = vi.hoisted(() => ({ extra: true, denyRemoval: false, trustee: "WD" }));
 vi.mock("node:child_process", () => ({
   execFileSync: (file: string, args: string[]) => {
     if (file.toLowerCase().endsWith("whoami.exe")) return '"CONTOSO\\Jane Doe","S-1-5-21-42"\r\n';
@@ -15,7 +15,11 @@ vi.mock("node:child_process", () => ({
       return "";
     }
     if (args.includes("/grant:r")) return "";
-    return `${args[0]} CONTOSO\\Jane Doe:(OI)(CI)(F)\r\n${acl.extra ? "  S-1-1-0:(R)\r\n" : ""}`;
+    if (args.includes("/save")) {
+      fs.writeFileSync(args[2], Buffer.from(`state\r\nD:P(A;OICI;FA;;;S-1-5-21-42)${acl.extra ? `(A;;FR;;;${acl.trustee})` : ""}\r\n`, "utf16le"));
+      return "";
+    }
+    throw new Error("Unexpected command.");
   },
 }));
 
@@ -26,6 +30,7 @@ it("repairs an existing root with an explicit extra principal before accessing s
   try {
     acl.extra = true;
     acl.denyRemoval = false;
+    acl.trustee = "WD";
     Object.defineProperty(process, "platform", { value: "win32" });
     process.env.SystemRoot = "C:\\Windows";
     const root = path.join(tmp, "state");
@@ -46,17 +51,42 @@ it("reports remaining entries when removing an extra principal fails", () => {
   try {
     acl.extra = true;
     acl.denyRemoval = true;
+    acl.trustee = "WD";
     Object.defineProperty(process, "platform", { value: "win32" });
     process.env.SystemRoot = "C:\\Windows";
     expect(() => new Store(path.join(tmp, "state")).list("identity")).toThrow(
       expect.objectContaining({
         reason: "state_acl_failed",
         details: { entries: [
-          { principal: "CONTOSO\\Jane Doe", permissions: "(OI)(CI)(F)" },
-          { principal: "S-1-1-0", permissions: "(R)" },
+          { principal: "S-1-5-21-42", permissions: "FA", flags: "OICI", type: "A" },
+          { principal: "S-1-1-0", permissions: "FR", flags: "", type: "A" },
         ] },
       }),
     );
+  } finally {
+    Object.defineProperty(process, "platform", originalPlatform);
+    if (originalRoot === undefined) delete process.env.SystemRoot;
+    else process.env.SystemRoot = originalRoot;
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+it("refuses and reports an unresolvable trustee alias", () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "charcoal-acl-alias-"));
+  const originalPlatform = Object.getOwnPropertyDescriptor(process, "platform")!;
+  const originalRoot = process.env.SystemRoot;
+  try {
+    acl.extra = true;
+    acl.denyRemoval = false;
+    acl.trustee = "DA";
+    Object.defineProperty(process, "platform", { value: "win32" });
+    process.env.SystemRoot = "C:\\Windows";
+    expect(() => new Store(path.join(tmp, "state")).list("identity")).toThrow(
+      expect.objectContaining({ reason: "state_acl_failed", details: { entries: expect.arrayContaining([
+        expect.objectContaining({ principal: "DA", permissions: "FR" }),
+      ]) } }),
+    );
+    expect(fs.existsSync(path.join(tmp, "state", "repos"))).toBe(false);
   } finally {
     Object.defineProperty(process, "platform", originalPlatform);
     if (originalRoot === undefined) delete process.env.SystemRoot;
