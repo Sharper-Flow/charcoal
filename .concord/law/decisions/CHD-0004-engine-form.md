@@ -17,7 +17,7 @@ The [vision](../../docs/product-vision.md) requires equivalent outcomes on Claud
 
 ## Decision
 
-Express methods as shared Markdown skills. One stdio MCP server holds phase state, decisions, the concern catalogue, audit checks and the confirmation gate. Thin per-host adapters supply command entry points, state restoration after compaction and permission rules.
+Express methods as shared Markdown skills. One stdio MCP server holds phase state, decisions, the concern catalogue, audit checks and the confirmation gate. Thin per-host adapters supply command entry points and state restoration after compaction; they add no host tool permission, hook or veto for the agent's other tools ([confirmation-gate enforcement](CHD-0005-confirmation-gate.md)).
 
 Each MCP tool covers one effect family: reading subjects, changing subjects, or publishing outputs. A plan adding agent-facing tools states their count and loaded size. Each tool advertises a plain object input schema with typed root properties and no root `oneOf`, `anyOf` or `allOf`; the [Claude API rejects top-level composition](https://github.com/anthropics/claude-code/issues/4886) with `input_schema does not support oneOf, allOf, or anyOf at the top level`. See the [tool-surface research](../../docs/research/agentic-coding-context/10-agent-tooling.md#design-the-tool-surface) and [Charcoal tool-surface research](../../docs/research/charcoal-tool-surface.md).
 

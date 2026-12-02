@@ -61,7 +61,7 @@ Confirmed decisions and specifications move to repository documents; after succe
 
 ## Gate
 
-[Confirmation-gate enforcement](../decisions/CHD-0005-confirmation-gate.md) sets the same server-side minimum on both hosts: refuse out-of-phase transitions and artifact writes and check outputs against the command obligations. Host permission rules add protection, never replace the server gate. Skills forbid writing these outputs with host edit tools.
+[Confirmation-gate enforcement](../decisions/CHD-0005-confirmation-gate.md) sets the same server-side gate on both hosts: refuse out-of-phase transitions and artifact writes and check outputs against the command obligations. Charcoal adds no host tool permission, hook or veto for the agent's other tools; the host and the user own those permissions. The server gate is Charcoal's only enforcement. Skills forbid writing these outputs with host edit tools.
 
 Neither host can block reply text. The server cannot prevent an implementation plan or premature completion claim in a reply; skills still forbid both. Semantic judgments and user intent cannot be proven merely by recording a status.
 
