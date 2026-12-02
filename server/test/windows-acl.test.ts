@@ -5,6 +5,7 @@ import path from "node:path";
 import { expect, it } from "vitest";
 import { defaultStateRoot } from "../src/repository.js";
 import { Store } from "../src/store.js";
+import { parseIcacls, resolveWindowsSids, windowsAclProtected } from "../src/windows-acl.js";
 
 it.skipIf(process.platform !== "win32")("protects the Windows state root for the current user only", () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "charcoal-acl-test-"));
@@ -21,28 +22,12 @@ it.skipIf(process.platform !== "win32")("protects the Windows state root for the
     expect(sid).toBeTruthy();
 
     const output = execFileSync("icacls", [root], { encoding: "utf8" });
-    const entries = output.split(/\r?\n/).map((line) => {
-      const withoutPath = line.toLowerCase().startsWith(root.toLowerCase()) ? line.slice(root.length) : line;
-      return withoutPath.trim().match(/^(.+?):((?:\([^)]+\))+)$/);
-    }).filter((entry): entry is RegExpMatchArray => entry !== null);
+    const entries = parseIcacls(output, root);
+    expect(windowsAclProtected(root)).toBe(true);
     expect(entries.length).toBeGreaterThan(0);
-    expect(entries.map((entry) => entry[2])).not.toContainEqual(expect.stringContaining("(I)"));
+    expect(entries.map((entry) => entry.permissions)).not.toContainEqual(expect.stringContaining("(I)"));
 
-    const names = entries.map((entry) => entry[1]);
-    const script = String.raw`
-      $names = ConvertFrom-Json ([Console]::In.ReadToEnd())
-      $sids = @($names | ForEach-Object {
-        if ($_ -match '^\*?S-1-(\d+-)*\d+$') { $_.TrimStart('*') } else {
-          ([System.Security.Principal.NTAccount]::new($_)).Translate([System.Security.Principal.SecurityIdentifier]).Value
-        }
-      })
-      ConvertTo-Json -InputObject $sids -Compress
-    `;
-    const translated = execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], {
-      encoding: "utf8",
-      input: JSON.stringify(names),
-    });
-    expect([...new Set(JSON.parse(translated) as string[])]).toEqual([sid]);
+    expect([...new Set(resolveWindowsSids(entries.map((entry) => entry.principal)))]).toEqual([sid]);
   } finally {
     if (previous === undefined) delete process.env.LOCALAPPDATA;
     else process.env.LOCALAPPDATA = previous;

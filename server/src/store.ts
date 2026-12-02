@@ -1,9 +1,11 @@
 import { createHash, randomUUID } from "node:crypto";
+import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import path from "node:path";
 import { Refusal } from "./errors.js";
 import { withSubjectLock } from "./lock.js";
 import { initialRecords } from "./engine.js";
+import { currentWindowsSid, parseIcacls, resolveWindowsSids, windowsAclProtected } from "./windows-acl.js";
 
 export interface Subject {
   schemaVersion: 1;
@@ -29,7 +31,51 @@ function keyValid(key: string): void {
 }
 
 export class Store {
+  private readonly windows = process.platform === "win32";
+  private windowsRootReady = false;
   constructor(readonly root: string, private now: () => Date = () => new Date(), private staleMs = 30_000) {}
+
+  private windowsAcl(dir: string, create: boolean): void {
+    try {
+      const sid = currentWindowsSid();
+      if (create) execFileSync("icacls", [dir, "/inheritance:r", "/grant:r", `*${sid}:(OI)(CI)F`], { stdio: "pipe" });
+      const output = execFileSync("icacls", [dir], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+      const entries = parseIcacls(output, dir);
+      const sids = resolveWindowsSids(entries.map((entry) => entry.principal));
+      if (!windowsAclProtected(dir) || !entries.length || entries.length !== sids.length ||
+          entries.some((entry) => entry.permissions.includes("(I)") || entry.permissions.includes("(DENY)")) ||
+          sids.some((entry) => entry.toUpperCase() !== sid.toUpperCase()) ||
+          !entries.some((entry) => ["(F)", "(OI)", "(CI)"].every((flag) => entry.permissions.includes(flag)))) {
+        throw new Error("State directory ACL is not restricted to the current user.");
+      }
+    } catch (error) {
+      throw new Refusal("state_acl_failed", `Cannot establish user-only state access: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+
+  private windowsRoot(): void {
+    if (this.windowsRootReady) return;
+    const missing: string[] = [];
+    let dir = path.resolve(this.root);
+    while (!fs.existsSync(dir)) {
+      missing.push(dir);
+      const parent = path.dirname(dir);
+      if (parent === dir) throw new Refusal("state_acl_failed", "Cannot locate an existing parent for the state root.");
+      dir = parent;
+    }
+    for (const created of missing.reverse()) {
+      try {
+        fs.mkdirSync(created);
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+        this.windowsAcl(created, false);
+        continue;
+      }
+      this.windowsAcl(created, true);
+    }
+    if (!missing.length) this.windowsAcl(path.resolve(this.root), false);
+    this.windowsRootReady = true;
+  }
 
   private directory(dir: string): void {
     fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
@@ -60,6 +106,7 @@ export class Store {
   private prepare(identity: string): string {
     const repos = path.join(this.root, "repos");
     const dir = this.repoDir(identity);
+    if (this.windows) this.windowsRoot();
     for (const d of [this.root, repos, dir, path.join(dir, "subjects")]) this.directory(d);
     const meta = path.join(dir, "repo.json");
     const temp = `${meta}.${randomUUID()}.tmp`;
@@ -134,6 +181,7 @@ export class Store {
   cleanup(confirm: boolean): string[] {
     const repos = path.join(this.root, "repos");
     if (!fs.existsSync(repos)) return [];
+    if (this.windows) this.windowsRoot();
     this.directory(this.root);
     this.directory(repos);
     const orphans: string[] = [];
