@@ -89,10 +89,9 @@ TCP connections. It did not audit every filesystem write or datagram.
 
 ## Consequence for Charcoal
 
-The OpenCode adapter can use a pre-execution veto to supplement the
-[confirmation gate](../../law/decisions/CHD-0005-confirmation-gate.md).
-Keep the MCP server's phase and write checks as the common minimum. The
-prototype did not test other execution surfaces or establish bypass resistance.
-The [permission evaluation hook](https://opencode.ai/docs/build/plugins/server#permissions-1)
-is another documented option; this probe did not test it. Adapter design and
-implementation belong in separate work. This note changes no law.
+The measured mechanism is available to users, but Charcoal does not use it.
+The OpenCode adapter adds no host tool permission, hook or veto for the
+agent's other tools; its only plugin hook restores state after compaction. The
+[confirmation gate](../../law/decisions/CHD-0005-confirmation-gate.md) defines
+the enforcement boundary. The prototype did not test other execution surfaces
+or establish bypass resistance.

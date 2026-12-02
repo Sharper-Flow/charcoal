@@ -74,7 +74,7 @@ skills alone cannot enforce them. A hybrid means offering both MCP and a CLI.
 | Concern | MCP plus skills | CLI plus skills | Hybrid |
 | --- | --- | --- | --- |
 | Both hosts | Both list MCP tools; host adapters still differ. | Both can invoke a local command through shell. | Supports both paths but duplicates entry surfaces. |
-| Enforcement | Engine checks state and output gates; host permissions add a boundary. | The CLI can call the same engine, if it does not bypass checks. | Both paths must share the same engine and checks. |
+| Enforcement | Engine checks state and output gates; the host and user own all other tool permissions. | The CLI can call the same engine, if it does not bypass checks. | Both paths must share the same engine and checks. |
 | Typed input | MCP exposes schemas to the host and validates tool inputs. | Argument parsing must validate inputs; no host-validated MCP schema. | MCP keeps schemas; CLI needs its own parsing. |
 | Permissions | Tool permissions can distinguish effect families. | Shell permission can authorize broader commands than Charcoal. | Retains both permission surfaces. |
 | Context | Direct loading pays for definitions; deferral loads definitions on demand. | No MCP definitions, but skill and command usage still cost context. | MCP cost remains when exposed; CLI guidance adds context. |

@@ -17,7 +17,7 @@ The [vision](../../docs/product-vision.md) requires equivalent outcomes on Claud
 
 ## Decision
 
-Express methods as shared Markdown skills. One stdio MCP server holds phase state, decisions, the concern catalogue, audit checks and the confirmation gate. Thin per-host adapters supply command entry points, state restoration after compaction and permission rules.
+Express methods as shared Markdown skills. One stdio MCP server holds phase state, decisions, the concern catalogue, audit checks and the confirmation gate. Thin per-host adapters supply command entry points and state restoration after compaction; they add no host tool permission, hook or veto for the agent's other tools ([confirmation-gate enforcement](CHD-0005-confirmation-gate.md)).
 
 ## Consequences
 
