@@ -2,6 +2,8 @@
 
 The server checks recorded assertions, not their semantic truth. Tests in `engine.test.ts` also assert that the target repository is unchanged.
 
+Engine, output and server tests call the MCP `subject`, `record` or `output` tool, mostly through the operation mapping in `tool-call.ts`. `separates effect families and validates operation-specific fields` checks effect annotations, discriminated input validation including unknown and missing operations, and matching text and structured results.
+
 | Specification obligation | Evidence |
 | --- | --- |
 | Example 1: investigate repository facts | Skill-only. |

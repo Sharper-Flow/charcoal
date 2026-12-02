@@ -6,6 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { createServer } from "../src/server.js";
+import { toolCall } from "./tool-call.js";
 
 let tmp: string, repo: string, version: string;
 let client: Client, server: ReturnType<typeof createServer>;
@@ -17,7 +18,7 @@ async function connect() {
   await server.connect(a); await client.connect(b);
 }
 const call = async (name: string, args: Record<string, unknown> = {}) => {
-  const response = await client.callTool({ name, arguments: { target: repo, key: "subject", expectedVersion: version, ...args } });
+  const response = await client.callTool(toolCall(name, { target: repo, key: "subject", expectedVersion: version, ...args }));
   const value = response.structuredContent as any;
   if (value?.result?.version) version = value.result.version;
   return value;
@@ -332,6 +333,6 @@ it("refuses a changed file during recovery", async () => {
 });
 it("refuses arbitrary output kinds or supplied Markdown", async () => {
   await challenge();
-  const response = await client.callTool({ name: "propose_outputs", arguments: { target: repo, key: "subject", expectedVersion: version, kind: "plan", content: "text" } });
+  const response = await client.callTool({ name: "output", arguments: { op: "propose", target: repo, key: "subject", expectedVersion: version, kind: "plan", content: "text" } });
   expect(response.isError).toBe(true);
 });

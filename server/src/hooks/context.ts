@@ -17,7 +17,7 @@ function canonical(file: string): string {
 export function openSubjectContext(target: string, root = defaultStateRoot()): string {
   const open = subjects(target, root).filter(subject => (subject.records.proposal as Proposal | undefined)?.status !== "written");
   if (!open.length) return "";
-  return `Charcoal open subjects:\n${open.map(s => `- ${s.name} (${s.key}), phase: ${s.phase}, last updated: ${s.updatedAt}`).join("\n")}\nCall Charcoal resume before continuing.`;
+  return `Charcoal open subjects:\n${open.map(s => `- ${s.name} (${s.key}), phase: ${s.phase}, last updated: ${s.updatedAt}`).join("\n")}\nCall Charcoal subject with op: "resume" before continuing.`;
 }
 
 export function claudeDecision(raw: string, root = defaultStateRoot()): { deny: boolean; notice?: string } {

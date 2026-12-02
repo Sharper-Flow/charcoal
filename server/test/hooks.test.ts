@@ -59,7 +59,7 @@ describe("host adapters", () => {
   });
   it("lists open subjects for compaction and is empty in another repository", () => {
     expect(openSubjectContext(repo, root)).toContain("A subject (a-subject), phase: extract, last updated:");
-    expect(openSubjectContext(repo, root)).toContain("Call Charcoal resume");
+    expect(openSubjectContext(repo, root)).toContain('Call Charcoal subject with op: "resume" before continuing.');
     expect(openSubjectContext(other, root)).toBe("");
   });
   it("adds open subjects to the OpenCode compaction request for the session's directory", async () => {

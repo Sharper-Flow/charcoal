@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { repositoryIdentity, stateRoot } from "../src/repository.js";
 import { createServer } from "../src/server.js";
 import { Store } from "../src/store.js";
+import { toolCall } from "./tool-call.js";
 
 let tmp: string;
 let repo: string;
@@ -18,7 +19,7 @@ let server: ReturnType<typeof createServer>;
 let now: Date;
 const git = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, stdio: "pipe", encoding: "utf8" });
 const call = async (name: string, args: Record<string, unknown>) =>
-  (await client.callTool({ name, arguments: args })).structuredContent as any;
+  (await client.callTool(toolCall(name, args))).structuredContent as any;
 const repoDir = (id: string) => path.join(root, "repos", createHash("sha256").update(id).digest("hex").slice(0, 16));
 const subjectFile = (id: string, key: string) => path.join(repoDir(id), "subjects", `subject-${key}.json`);
 
@@ -106,7 +107,7 @@ describe("repository identity", () => {
       expect(await call("start", { target })).toMatchObject({ refused: true, reason, message: expect.any(String) });
     }
     for (const args of [{}, { target: "" }]) {
-      const response = await client.callTool({ name: "start", arguments: args });
+      const response = await client.callTool({ name: "subject", arguments: { ...args, op: "list" } });
       expect(response).toMatchObject({ isError: true, structuredContent: { refused: true, reason: "invalid_target", message: expect.any(String) } });
     }
   });
@@ -148,7 +149,7 @@ describe("repository identity", () => {
     const [a, b] = InMemoryTransport.createLinkedPair();
     await embedded.connect(a);
     await c.connect(b);
-    const response = await c.callTool({ name: "start", arguments: { target: repo } });
+    const response = await c.callTool({ name: "subject", arguments: { target: repo, op: "list" } });
     expect(response.structuredContent).toMatchObject({ refused: true, reason: "state_inside_repository" });
     await c.close();
     await embedded.close();
@@ -156,11 +157,38 @@ describe("repository identity", () => {
 });
 
 describe("subject tools", () => {
+  it("separates effect families and validates operation-specific fields", async () => {
+    const tools = (await client.listTools()).tools;
+    expect(tools.find(t => t.name === "subject")?.annotations).toMatchObject({ destructiveHint: false, idempotentHint: true, openWorldHint: false });
+    expect(tools.find(t => t.name === "subject")?.annotations?.readOnlyHint).not.toBe(true);
+    expect(tools.find(t => t.name === "record")?.annotations).toMatchObject({ destructiveHint: true, openWorldHint: false });
+    expect(tools.find(t => t.name === "output")?.annotations).toMatchObject({ destructiveHint: true, idempotentHint: false, openWorldHint: false });
+    const invalid = [
+      { name: "subject", arguments: { op: "cleanup", target: repo, confirm: true } },
+      { name: "record", arguments: { op: "cleanup", target: repo, confirm: false } },
+      { name: "record", arguments: { op: "rename", target: repo, key: "one", name: "Two" } },
+      { name: "output", arguments: { op: "confirm", target: repo, key: "one", expectedVersion: "v" } },
+      { name: "record", arguments: { op: "record_draft", target: repo, key: "one", expectedVersion: "v", field: "problem" } },
+      { name: "subject", arguments: { op: "advance", target: repo, key: "one" } },
+      { name: "subject", arguments: { target: repo } },
+    ];
+    for (const request of invalid) expect((await client.callTool(request)).isError).toBe(true);
+    const created = await client.callTool({ name: "record", arguments: { op: "create", target: repo, name: "One", command: "sear" } });
+    const resumed = await client.callTool({ name: "subject", arguments: { op: "resume", target: repo, key: "one" } });
+    for (const response of [created, resumed]) {
+      const text = response.content as { type: string; text: string }[];
+      expect(JSON.parse(text[0].text)).toEqual(response.structuredContent);
+    }
+    const refusal = await client.callTool({ name: "output", arguments: { op: "write", target: repo, key: "one", expectedVersion: (created.structuredContent as any).result.version } });
+    expect(refusal.structuredContent).toMatchObject({ refused: true, reason: expect.any(String), message: expect.any(String) });
+    expect(JSON.parse((refusal.content as { text: string }[])[0].text)).toEqual(refusal.structuredContent);
+  });
+
   it.each([
     ["success", "create_subject", { name: "Visible", command: "sear" }, { refused: false, result: { key: "visible", version: expect.any(String) } }],
     ["refusal", "resume", { key: "missing" }, { refused: true, reason: "subject_missing" }],
   ])("returns the structured %s result as JSON text", async (_case, name, args, expected) => {
-    const response = await client.callTool({ name: name as string, arguments: { target: repo, ...(args as object) } });
+    const response = await client.callTool(toolCall(name as string, { target: repo, ...(args as object) }));
     expect(response.structuredContent).toMatchObject(expected);
     const content = response.content as { type: string; text: string }[];
     expect(content).toHaveLength(1);
@@ -169,7 +197,7 @@ describe("subject tools", () => {
   });
 
   it("registers the tools and creates both command phases", async () => {
-    expect((await client.listTools()).tools.map(t => t.name).sort()).toEqual(["abandon", "advance", "agree", "answer_question", "check_confirmation", "cleanup", "confirm_final", "create_subject", "propose_outputs", "record_concern", "record_design", "record_draft", "record_question", "record_requirement", "record_unknown", "rename", "resume", "revisit", "rework_record", "sear_enter_clarify", "start", "submit_candidate", "write_outputs"]);
+    expect((await client.listTools()).tools.map(t => t.name).sort()).toEqual(["output", "record", "subject"]);
     const coal = await call("create_subject", { target: repo, name: "Build This 42!", command: "coal" });
     const sear = await call("create_subject", { target: repo, name: "Second", command: "sear" });
     expect(coal.result).toMatchObject({ key: "build-this-42", phase: "orient", version: expect.any(String) });

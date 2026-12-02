@@ -7,6 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import { beforeEach, afterEach, expect, it } from "vitest";
 import { createServer } from "../src/server.js";
+import { toolCall } from "./tool-call.js";
 
 let tmp: string, repo: string, version: string, repoBefore: string[];
 const snapshot = (dir: string): string[] => fs.readdirSync(dir, { recursive: true, withFileTypes: true })
@@ -19,16 +20,16 @@ const storedSubject = (key = "subject"): string => {
 };
 let client: Client, server: ReturnType<typeof createServer>;
 const call = async (name: string, args: Record<string, unknown> = {}) => {
-  const result = (await client.callTool({ name, arguments: { target: repo, key: "subject", expectedVersion: version, ...args } })).structuredContent as any;
+  const result = (await client.callTool(toolCall(name, { target: repo, key: "subject", expectedVersion: version, ...args }))).structuredContent as any;
   if (!result.refused && result.result?.version) version = result.result.version;
   return result;
 };
 const draft = async () => {
   for (const field of ["problem", "users", "goals", "constraints", "exclusions", "assumptions", "candidateChecks"])
-    await call("record_draft", { field, text: "value" });
+    await call("record/draft", { field, text: "value" });
 };
-const toClarify = async () => { await call("advance", { destination: "draft" }); await draft(); await call("advance", { destination: "clarify" }); };
-const toSpecify = async () => { await toClarify(); await call("advance", { destination: "specify" }); };
+const toClarify = async () => { await call("record/advance", { destination: "draft" }); await draft(); await call("record/advance", { destination: "clarify" }); };
+const toSpecify = async () => { await toClarify(); await call("record/advance", { destination: "specify" }); };
 
 beforeEach(async () => {
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), "charcoal-engine-"));
@@ -38,19 +39,19 @@ beforeEach(async () => {
   server = createServer({ stateRoot: path.join(tmp, "state") });
   client = new Client({ name: "test", version: "1" });
   const [a, b] = InMemoryTransport.createLinkedPair(); await server.connect(a); await client.connect(b);
-  version = (await call("create_subject", { name: "Subject", command: "coal" })).result.version;
+  version = (await call("record/create", { name: "Subject", command: "coal" })).result.version;
 });
 afterEach(async () => {
   expect(snapshot(repo), "engine tools must not touch the target repository").toEqual(repoBefore);
   await client.close(); await server.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
 
 it("seeds seven concerns and reports undisposed concerns", async () => {
-  const r = (await call("resume")).result;
+  const r = (await call("subject/resume")).result;
   expect(r.records.concerns.map((c: any) => c.id)).toEqual(["logging", "error-handling", "security", "observability", "testing", "data-migration", "context-security"]);
   expect(r.outstanding.concerns).toHaveLength(7);
 });
 it("starts coal at orient and refuses skipped phases", async () => {
-  expect((await call("resume")).result.phase).toBe("orient");
+  expect((await call("subject/resume")).result.phase).toBe("orient");
   expect((await call("advance", { destination: "clarify" })).reason).toBe("invalid_transition");
 });
 it("requires quoted candidate wording and keeps extracted draft material as draft", async () => {
@@ -184,7 +185,7 @@ it("refuses every record tool before its phase is visited", async () => {
   expect((await call("record_question", { key: "extracted", text: "Q?" })).reason).toBe("wrong_phase");
 });
 it("refuses final confirmation until every completion condition and concern holds", async () => {
-  const check = async () => (await client.callTool({ name: "check_confirmation", arguments: { target: repo, key: "subject" } })).structuredContent as any;
+  const check = async () => (await client.callTool({ name: "subject", arguments: { op: "check_confirmation", target: repo, key: "subject" } })).structuredContent as any;
   await toClarify();
   await call("record_question", { text: "Scope?", answer: "Small", quotedWording: "small" });
   expect((await check()).reason).toBe("confirmation_phase");
@@ -231,7 +232,7 @@ it("reaches final confirmation through the tools alone", async () => {
   await sear("advance", { destination: "design" });
   await sear("record_design", { boundaries: "a", ownership: "b", constraints: "c", rationale: "d", qualityScenarios: "e" });
   await sear("advance", { destination: "challenge" });
-  const check = async () => (await client.callTool({ name: "check_confirmation", arguments: { target: repo, key } })).structuredContent as any;
+  const check = async () => (await client.callTool({ name: "subject", arguments: { op: "check_confirmation", target: repo, key } })).structuredContent as any;
   expect((await check()).reason).toBe("impact_required");
   await sear("record_unknown", { id: unknown.id, text: "Load", impact: "Sizing" });
   expect((await check()).refused).toBe(false);
