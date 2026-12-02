@@ -44,8 +44,10 @@ export function parseIcacls(bytes: Buffer, userSid?: string): SavedAcl {
     const fields = ace[1].split(";");
     if (fields.length !== 6 || !fields[5] || !fields[2] || fields[3] || fields[4]) throw new Error("Unsupported state directory ACL entry.");
     const principal = fields[5].toUpperCase();
-    // A domain user's prefix can differ from the machine's. Removing that SID
-    // then leaves the ACE in place, so the subsequent verification fails closed.
+    // LA and LG are the machine's RID-500 and RID-501 accounts, resolved here
+    // against the user's domain. For another domain user, removing the
+    // resolved SID leaves the ACE in place and verification refuses. The
+    // domain's own RID-500 user accepts the machine's LA ACE as its own.
     const prefix = userSid?.toUpperCase().match(/^(S-1-5-21-\d+-\d+-\d+)-\d+$/)?.[1];
     const localSid = prefix && (principal === "LA" || principal === "LG")
       ? `${prefix}-${principal === "LA" ? "500" : "501"}` : undefined;
