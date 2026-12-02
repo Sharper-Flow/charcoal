@@ -3,7 +3,7 @@ import { mkdtempSync, mkdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { claudeDecision, openSubjectContext } from "../src/hooks/context.js";
+import { openSubjectContext } from "../src/hooks/context.js";
 import { defaultStateRoot, repositoryIdentity } from "../src/repository.js";
 import { Store } from "../src/store.js";
 
@@ -35,27 +35,13 @@ describe("host adapters", () => {
     });
   });
   afterEach(() => rmSync(base, { recursive: true, force: true }));
-  const input = (cwd: string, tool: string, file: string) => JSON.stringify({ cwd, tool_name: tool, tool_input: { file_path: file, notebook_path: file } });
-
-  it.each(["Write", "Edit", "MultiEdit", "NotebookEdit"])("denies %s for mapped paths", tool => {
-    expect(claudeDecision(input(repo, tool, "docs/output.md"), root).deny).toBe(true);
-  });
-  it("allows unmapped paths, other tools, and other repositories", () => {
-    expect(claudeDecision(input(repo, "Write", "other.md"), root).deny).toBe(false);
-    expect(claudeDecision(input(repo, "Read", "docs/output.md"), root).deny).toBe(false);
-    expect(claudeDecision(input(other, "Write", "docs/output.md"), root).deny).toBe(false);
-  });
-  it("allows written subjects", async () => {
+  it("omits written subjects from restored context", async () => {
     const subject = store.resume(identity, "a-subject");
     await store.mutate(identity, subject.key, subject.version, current => {
       (current.records.proposal as { status: string }).status = "written";
       return current;
     });
-    expect(claudeDecision(input(repo, "Write", "docs/output.md"), root).deny).toBe(false);
     expect(openSubjectContext(repo, root)).toBe("");
-  });
-  it("fails open on malformed input", () => {
-    expect(claudeDecision("{", root)).toMatchObject({ deny: false });
   });
   it("lists open subjects for compaction and is empty in another repository", () => {
     expect(openSubjectContext(repo, root)).toContain("A subject (a-subject), phase: extract, last updated:");

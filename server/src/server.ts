@@ -6,7 +6,21 @@ import { Store } from "./store.js";
 import { assertConfirmable, operate, view } from "./engine.js";
 import { confirm, propose, worktree, write, type Proposal } from "./outputs.js";
 
-function advertise(schema: z.ZodObject<z.ZodRawShape>) {
+function advertise(operations: z.ZodDiscriminatedUnion<z.ZodObject[]>) {
+  const fields: Record<string, z.ZodType> = {};
+  const names: string[] = [];
+  for (const operation of operations.options) {
+    for (const [name, field] of Object.entries(operation.shape) as [string, z.ZodType][]) {
+      if (name === "op") {
+        names.push((field as z.ZodLiteral<string>).value);
+      } else if (!(name in fields)) {
+        // Defaults stay runtime-only so a required field is not advertised as omittable.
+        const advertised = name === "confirm" ? z.boolean() : field instanceof z.ZodDefault ? field.unwrap() as z.ZodType : field;
+        fields[name] = advertised.optional();
+      }
+    }
+  }
+  const schema = z.object({ op: z.enum(names), ...fields });
   // Preserve raw input so each handler can return a structured validation refusal.
   return { "~standard": { ...schema["~standard"], validate: (value: unknown) => ({ value }) } };
 }
@@ -52,7 +66,7 @@ export function createServer(options: { stateRoot?: string; now?: () => Date; be
   server.registerTool("subject", {
     description: "Read subjects without changing them; may create or repair Charcoal's private state directory. Every operation requires target, the repository directory. Operations: list, resume, check_confirmation, cleanup (report only).",
     annotations: { destructiveHint: false, idempotentHint: true, openWorldHint: false },
-    inputSchema: advertise(z.object({ op: z.enum(["list", "resume", "check_confirmation", "cleanup"]), target: z.string().optional(), key: z.string().optional(), confirm: z.boolean().optional() })),
+    inputSchema: advertise(subjectSchema),
   }, input => result(() => {
     const args = validate(subjectSchema, input);
     const id = identity(args.target);
@@ -88,15 +102,7 @@ export function createServer(options: { stateRoot?: string; now?: () => Date; be
   server.registerTool("record", {
     description: "Change subject state. Every operation requires target, the repository directory; all but create and cleanup also take the subject key and expectedVersion, the version returned by the last read or mutation. Abandon and cleanup with confirm true delete state. Other operations: create, rename, draft, candidate, agree, question, answer, concern, requirement, unknown, design, rework, enter_clarify, advance, revisit.",
     annotations: { destructiveHint: true, openWorldHint: false },
-    inputSchema: advertise(z.object({
-      op: z.enum(["create", "rename", "abandon", "cleanup", "draft", "candidate", "agree", "question", "answer", "concern", "requirement", "unknown", "design", "rework", "enter_clarify", "advance", "revisit"]),
-      target: str.optional(), key: str.optional(), expectedVersion: str.optional(), name: str.optional(), command: z.enum(["coal", "sear"]).optional(), confirm: z.boolean().optional(),
-      field: str.optional(), text: str.optional(), gap: z.boolean().optional(), question: str.optional(), choice: str.optional(), rationale: str.optional(), quotedWording: str.optional(),
-      material: z.boolean().optional(), decisionKey: str.optional(), id: str.optional(), dependsOn: z.array(str).optional(), answer: str.optional(), settle: z.boolean().optional(),
-      revisitDecision: str.optional(), applicability: str.optional(), disposition: str.optional(), reason: str.optional(), reinstate: z.boolean().optional(), critical: z.boolean().optional(),
-      check: str.optional(), impact: str.optional(), boundaries: str.optional(), ownership: str.optional(), constraints: str.optional(), qualityScenarios: str.optional(),
-      collection: str.optional(), destination: str.optional(), decisionIds: z.array(str).optional(),
-    })),
+    inputSchema: advertise(recordSchema),
   }, input => result(async () => {
     const args = validate(recordSchema, input);
     const id = identity(args.target);
@@ -119,11 +125,7 @@ export function createServer(options: { stateRoot?: string; now?: () => Date; be
   server.registerTool("output", {
     description: "Propose, confirm, or write confirmed output files. Every operation requires target, the repository directory, the subject key and expectedVersion, the version returned by the last read or mutation.",
     annotations: { destructiveHint: true, idempotentHint: false, openWorldHint: false },
-    inputSchema: advertise(z.object({
-      op: z.enum(["propose", "confirm", "write"]), target: str.optional(), key: str.optional(), expectedVersion: str.optional(),
-      locations: z.object({ requirements: str.optional(), design: str.optional(), decisions: str.optional() }).strict().optional(),
-      bindingDigest: str.optional(), userConfirmed: z.boolean().optional(),
-    })),
+    inputSchema: advertise(outputSchema),
   }, input => result(async () => {
     const args = validate(outputSchema, input);
     const id = identity(args.target), root = worktree(args.target);

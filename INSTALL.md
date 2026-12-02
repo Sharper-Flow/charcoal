@@ -44,9 +44,13 @@ documentation describes these user-scope integrations.
 
 Merge these entries into your user config, `~/.config/opencode/opencode.jsonc`
 or `opencode.json`, preserving existing servers and plugin entries. Replace
-each `<CHARCOAL_DIR>` with the absolute clone path; JSONC does not expand shell variables. Set
-`codemode` to `false` so the skill calls Charcoal tools directly. The plugin
-directory stays in the clone so its import reaches the built server.
+each `<CHARCOAL_DIR>` with the absolute clone path; JSONC does not expand shell
+variables. The plugin directory stays in the clone so its import reaches the
+built server.
+
+We recommend Code Mode, OpenCode's default, so leave `codemode` unset.
+Charcoal works with Code Mode on or off; OpenCode 2.4.1 honours a per-server
+`codemode` setting. See the [MCP documentation](https://opencode.ai/docs/mcp-servers/).
 
 ```jsonc
 {
@@ -55,8 +59,7 @@ directory stays in the clone so its import reaches the built server.
     "servers": {
       "charcoal": {
         "type": "local",
-        "command": ["node", "<CHARCOAL_DIR>/server/dist/index.js"],
-        "codemode": false
+        "command": ["node", "<CHARCOAL_DIR>/server/dist/index.js"]
       }
     }
   }
