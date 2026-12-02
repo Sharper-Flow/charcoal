@@ -14,7 +14,7 @@ configuration selected direct exposure, so those OpenCode sessions loaded the
 definitions up front; Claude Code can defer them. The tool count is not a
 universal budget. The [merged install](https://github.com/Sharper-Flow/charcoal/blob/e59dd5e5da064952d2c5b27060faa9045355a660/INSTALL.md#L51-L53)
 now recommends Code Mode, OpenCode's default, rather than direct exposure;
-[its context cost is unmeasured](charcoal-tool-surface.md#decision-and-remaining-evidence).
+[Code Mode's context cost is unmeasured](charcoal-tool-surface.md#decision-and-remaining-evidence).
 
 The [engine-form decision](../../law/decisions/CHD-0004-engine-form.md#rejected-options)
 used research to choose typed MCP over a CLI. The relevant [tooling guidance,
