@@ -157,6 +157,38 @@ describe("repository identity", () => {
 });
 
 describe("subject tools", () => {
+  it("advertises a flat typed schema for every tool operation field", async () => {
+    const fields: Record<string, Record<string, string>> = {
+      subject: { op: "string", target: "string", key: "string", confirm: "boolean" },
+      record: {
+        op: "string", target: "string", key: "string", expectedVersion: "string",
+        name: "string", command: "string", confirm: "boolean", field: "string", text: "string",
+        gap: "boolean", question: "string", choice: "string", rationale: "string", quotedWording: "string",
+        material: "boolean", decisionKey: "string", id: "string", dependsOn: "array", answer: "string",
+        settle: "boolean", revisitDecision: "string", applicability: "string", disposition: "string",
+        reason: "string", reinstate: "boolean", critical: "boolean", check: "string", impact: "string",
+        boundaries: "string", ownership: "string", constraints: "string", qualityScenarios: "string",
+        collection: "string", destination: "string", decisionIds: "array",
+      },
+      output: { op: "string", target: "string", key: "string", expectedVersion: "string", locations: "object", bindingDigest: "string", userConfirmed: "boolean" },
+    };
+    const tools = (await client.listTools()).tools;
+    for (const tool of tools) {
+      const schema = tool.inputSchema as { type?: string; properties?: Record<string, { type?: string; enum?: string[] }>; required?: string[]; oneOf?: unknown; anyOf?: unknown; allOf?: unknown };
+      expect(schema.type).toBe("object");
+      expect(schema.oneOf).toBeUndefined();
+      expect(schema.anyOf).toBeUndefined();
+      expect(schema.allOf).toBeUndefined();
+      expect(schema.required).toEqual(["op"]);
+      expect(schema.properties?.op.enum).toBeInstanceOf(Array);
+      expect(Object.keys(schema.properties ?? {}).sort()).toEqual(Object.keys(fields[tool.name]).sort());
+      for (const [field, type] of Object.entries(fields[tool.name])) expect(schema.properties?.[field].type, `${tool.name}.${field}`).toBe(type);
+    }
+    const properties = (name: string) => (tools.find(t => t.name === name)?.inputSchema as { properties: Record<string, any> }).properties;
+    for (const field of ["dependsOn", "decisionIds"]) expect(properties("record")[field].items, `record.${field}`).toEqual({ type: "string" });
+    expect(properties("output").locations).toMatchObject({ additionalProperties: false, properties: { requirements: { type: "string" }, design: { type: "string" }, decisions: { type: "string" } } });
+  });
+
   it("separates effect families and validates operation-specific fields", async () => {
     const tools = (await client.listTools()).tools;
     expect(tools.find(t => t.name === "subject")?.annotations).toMatchObject({ destructiveHint: false, idempotentHint: true, openWorldHint: false });
@@ -182,6 +214,23 @@ describe("subject tools", () => {
     const refusal = await client.callTool({ name: "output", arguments: { op: "write", target: repo, key: "one", expectedVersion: (created.structuredContent as any).result.version } });
     expect(refusal.structuredContent).toMatchObject({ refused: true, reason: expect.any(String), message: expect.any(String) });
     expect(JSON.parse((refusal.content as { text: string }[])[0].text)).toEqual(refusal.structuredContent);
+  });
+
+  it("returns specific structured refusals for invalid operation fields", async () => {
+    const invalid = [
+      { tool: "subject", args: { op: "resume", target: repo }, op: "resume", field: "key" },
+      { tool: "subject", args: { op: "resume", target: repo, key: "one", expectedVersion: "v" }, op: "resume", field: "expectedVersion" },
+      { tool: "record", args: { op: "rename", target: repo, key: "one", name: "Two" }, op: "rename", field: "expectedVersion" },
+      { tool: "record", args: { op: "question", target: repo, key: "one", expectedVersion: "v", text: "Why?", settle: "True" }, op: "question", field: "settle" },
+      { tool: "record", args: { op: "candidate", target: repo, key: "one", expectedVersion: "v", question: "Why?", choice: "Yes", rationale: "Needed", material: "True" }, op: "candidate", field: "material" },
+      { tool: "output", args: { op: "confirm", target: repo, key: "one", expectedVersion: "v", bindingDigest: "x", userConfirmed: "True" }, op: "confirm", field: "userConfirmed" },
+    ];
+    for (const { tool, args, op, field } of invalid) {
+      const response = await client.callTool({ name: tool, arguments: args });
+      expect(response).toMatchObject({ isError: true, structuredContent: { refused: true, reason: "invalid_input", message: expect.stringContaining(op) } });
+      expect((response.structuredContent as { message: string }).message).toContain(field);
+      expect(JSON.parse((response.content as { text: string }[])[0].text)).toEqual(response.structuredContent);
+    }
   });
 
   it.each([

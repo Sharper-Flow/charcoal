@@ -20,7 +20,11 @@ const storedSubject = (key = "subject"): string => {
 };
 let client: Client, server: ReturnType<typeof createServer>;
 const call = async (name: string, args: Record<string, unknown> = {}) => {
-  const result = (await client.callTool(toolCall(name, { target: repo, key: "subject", expectedVersion: version, ...args }))).structuredContent as any;
+  const request = toolCall(name, { target: repo, ...args });
+  const defaults = request.name === "subject" ? { key: "subject" }
+    : request.name === "record" && request.arguments.op === "create" ? {}
+      : { key: "subject", expectedVersion: version };
+  const result = (await client.callTool({ ...request, arguments: { ...defaults, ...request.arguments } })).structuredContent as any;
   if (!result.refused && result.result?.version) version = result.result.version;
   return result;
 };

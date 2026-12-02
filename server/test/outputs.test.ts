@@ -18,7 +18,11 @@ async function connect() {
   await server.connect(a); await client.connect(b);
 }
 const call = async (name: string, args: Record<string, unknown> = {}) => {
-  const response = await client.callTool(toolCall(name, { target: repo, key: "subject", expectedVersion: version, ...args }));
+  const request = toolCall(name, { target: repo, ...args });
+  const defaults = request.name === "subject" ? { key: "subject" }
+    : request.name === "record" && request.arguments.op === "create" ? {}
+      : { key: "subject", expectedVersion: version };
+  const response = await client.callTool({ ...request, arguments: { ...defaults, ...request.arguments } });
   const value = response.structuredContent as any;
   if (value?.result?.version) version = value.result.version;
   return value;
