@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="brand/github/charcoal-readme-banner-dark.svg">
+  <img alt="Charcoal: prepare a repository or turn ideas into a complete specification." src="brand/github/charcoal-readme-banner-light.svg" width="1600">
+</picture>
+
 # Charcoal
 
 Charcoal helps senior software engineers and coding agents prepare a repository or turn ideas into a complete specification.
@@ -41,8 +46,8 @@ The [product vision](.concord/docs/product-vision.md) describes the intended aud
 
 ## Repository layout
 
-`.concord/` is the Product knowledge home. `.concord/docs/` holds the research, the domain registry and the vision; `.concord/law/` holds Product law. Architecture decisions are in [`.concord/law/decisions/`](.concord/law/decisions/). `server/` holds the MCP server and engine, `skills/sear/` the shared skill, and `hosts/` the Claude Code and OpenCode adapters.
+`.concord/` is the Product knowledge home. `.concord/docs/` holds the research, the domain registry and the vision; `.concord/law/` holds Product law. Architecture decisions are in [`.concord/law/decisions/`](.concord/law/decisions/). `server/` holds the MCP server and engine, `skills/sear/` the shared skill, `hosts/` the Claude Code and OpenCode adapters, and `brand/` the logo, icon and README banner.
 
 ## Licence
 
-Charcoal is dedicated to the public domain under the [Unlicense](LICENSE).
+Charcoal is dedicated to the public domain under the [Unlicense](LICENSE). The DejaVu font subsets embedded in `brand/` keep their own [licence](brand/fonts/DejaVu-LICENSE.txt).
