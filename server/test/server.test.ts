@@ -156,6 +156,18 @@ describe("repository identity", () => {
 });
 
 describe("subject tools", () => {
+  it.each([
+    ["success", "create_subject", { name: "Visible", command: "sear" }, { refused: false, result: { key: "visible", version: expect.any(String) } }],
+    ["refusal", "resume", { key: "missing" }, { refused: true, reason: "subject_missing" }],
+  ])("returns the structured %s result as JSON text", async (_case, name, args, expected) => {
+    const response = await client.callTool({ name: name as string, arguments: { target: repo, ...(args as object) } });
+    expect(response.structuredContent).toMatchObject(expected);
+    const content = response.content as { type: string; text: string }[];
+    expect(content).toHaveLength(1);
+    expect(content[0].type).toBe("text");
+    expect(JSON.parse(content[0].text)).toEqual(response.structuredContent);
+  });
+
   it("registers the tools and creates both command phases", async () => {
     expect((await client.listTools()).tools.map(t => t.name).sort()).toEqual(["abandon", "advance", "agree", "answer_question", "check_confirmation", "cleanup", "confirm_final", "create_subject", "propose_outputs", "record_concern", "record_design", "record_draft", "record_question", "record_requirement", "record_unknown", "rename", "resume", "revisit", "rework_record", "sear_enter_clarify", "start", "submit_candidate", "write_outputs"]);
     const coal = await call("create_subject", { target: repo, name: "Build This 42!", command: "coal" });

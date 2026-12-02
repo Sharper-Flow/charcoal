@@ -11,9 +11,10 @@ disable-model-invocation: true
 Work on the subject under discussion, not a new interview. Investigate the
 request, repository instructions, existing contracts, examples and conversation
 before asking for facts. Find the target repository directory and use it as
-`target` on every Charcoal tool call. Call `start` to list open subjects and
-their update times. For an existing subject call `resume` with its `key`;
-restore its phase, settled decisions, open items and next step, including after
+`target` on every Charcoal tool call. Call Charcoal only through the host's
+Charcoal tools; never start or script the server directly. Call `start` to list
+open subjects and their update times. For an existing subject call `resume`
+with its `key`; restore its phase, settled decisions, open items and next step, including after
 compaction or interruption. Do not re-ask a settled decision as unknown.
 
 For a new subject, propose a short name and obtain the user's agreement; call

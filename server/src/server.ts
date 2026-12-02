@@ -13,10 +13,12 @@ export function createServer(options: { stateRoot?: string; now?: () => Date; be
   const result = async (operation: () => unknown | Promise<unknown>) => {
     try {
       const value = await operation();
-      return { content: [{ type: "text" as const, text: "Completed." }], structuredContent: { refused: false, result: value } };
+      const structuredContent = { refused: false, result: value };
+      return { content: [{ type: "text" as const, text: JSON.stringify(structuredContent) }], structuredContent };
     } catch (error) {
       if (!(error instanceof Refusal)) throw error;
-      return { isError: true, content: [{ type: "text" as const, text: error.message }], structuredContent: { refused: true, reason: error.reason, message: error.message, ...error.details } };
+      const structuredContent = { refused: true, reason: error.reason, message: error.message, ...error.details };
+      return { isError: true, content: [{ type: "text" as const, text: JSON.stringify(structuredContent) }], structuredContent };
     }
   };
   const target = z.string().default("").describe("Target repository directory (required).");
