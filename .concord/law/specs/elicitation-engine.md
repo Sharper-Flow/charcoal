@@ -47,7 +47,7 @@ Missing or uncertain material becomes clarify items. After extraction and review
 
 ## Concerns
 
-The starting catalogue contains logging, error handling, security, observability, testing, data migration and context security, including untrusted content and overshared sensitive data. The model proposes applicability; it does not silently omit a concern. Before final confirmation, the user sees concerns judged not applicable, each with a one-line reason, and can reinstate any.
+The starting catalogue contains logging; error handling; security; observability; testing; data migration; context security (untrusted content and overshared sensitive data); and agent context cost, meaning the tool definitions, skill text and instruction text an agent host loads up front rather than on demand. The model proposes applicability; it does not silently omit a concern. Before final confirmation, the user sees concerns judged not applicable, each with a one-line reason, and can reinstate any.
 
 The server refuses final confirmation while a concern lacks a disposition. Every applicable concern must be decided or explicitly declined. A not-applicable judgment is not a decline and must retain its reason. This records the review; it does not prove that the model identified every concern.
 

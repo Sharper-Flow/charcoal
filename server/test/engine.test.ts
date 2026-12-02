@@ -47,10 +47,12 @@ afterEach(async () => {
   expect(snapshot(repo), "engine tools must not touch the target repository").toEqual(repoBefore);
   await client.close(); await server.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
 
-it("seeds seven concerns and reports undisposed concerns", async () => {
+it("seeds eight concerns and reports undisposed concerns", async () => {
   const r = (await call("subject", { op: "resume" })).result;
-  expect(r.records.concerns.map((c: any) => c.id)).toEqual(["logging", "error-handling", "security", "observability", "testing", "data-migration", "context-security"]);
-  expect(r.outstanding.concerns).toHaveLength(7);
+  expect(r.records.concerns.map((c: any) => c.id)).toEqual(["logging", "error-handling", "security", "observability", "testing", "data-migration", "context-security", "agent-context-cost"]);
+  expect(r.outstanding.concerns).toHaveLength(8);
+  expect(r.records.concerns).toContainEqual(expect.objectContaining({ id: "agent-context-cost", disposition: "open" }));
+  expect(r.outstanding.concerns).toContainEqual(expect.objectContaining({ id: "agent-context-cost" }));
 });
 it("starts coal at orient and refuses skipped phases", async () => {
   expect((await call("subject", { op: "resume" })).result.phase).toBe("orient");
@@ -249,11 +251,13 @@ it("refuses final confirmation until every completion condition and concern hold
   fs.writeFileSync(file, JSON.stringify(stored));
   expect((await check())).toMatchObject({ refused: false, result: { phase: "challenge" } });
 });
-it("reaches final confirmation through the tools alone", async () => {
+it("requires agent context cost disposition for final confirmation through the tools alone", async () => {
   const key = "extracted";
   await call("record", { op: "create", name: "Extracted", command: "sear" });
   const sear = (op: string, args: Record<string, unknown> = {}) => call("record", { op, key, ...args });
-  await sear("draft", { field: "problem", text: "Preserve data" });
+  const extracted = (await sear("draft", { field: "problem", text: "Preserve data" })).result;
+  expect(extracted.records.concerns).toContainEqual(expect.objectContaining({ id: "agent-context-cost", disposition: "open" }));
+  expect(extracted.outstanding.concerns).toContainEqual(expect.objectContaining({ id: "agent-context-cost" }));
   await sear("enter_clarify");
   await sear("question", { text: "Scope?", answer: "Small", quotedWording: "small", settle: true });
   for (const id of ["logging", "error-handling", "security", "observability", "testing", "data-migration", "context-security"])
@@ -267,13 +271,15 @@ it("reaches final confirmation through the tools alone", async () => {
   const check = async () => (await client.callTool({ name: "subject", arguments: { op: "check_confirmation", target: repo, key } })).structuredContent as any;
   expect((await check()).reason).toBe("impact_required");
   await sear("unknown", { id: unknown.id, text: "Load", impact: "Sizing" });
+  expect((await check()).reason).toBe("concern_undisposed");
+  await sear("concern", { id: "agent-context-cost", applicability: "applicable", disposition: "decided", reason: "Handled" });
   expect((await check()).refused).toBe(false);
 });
 it("requires reason for each concern disposition and reinstates concerns", async () => {
   expect((await call("record", { op: "concern", id: "logging", applicability: "applicable", disposition: "declined" })).reason).toBe("reason_required");
   expect((await call("record", { op: "concern", id: "logging", applicability: "not-applicable", disposition: "not-applicable" })).reason).toBe("reason_required");
   await call("record", { op: "concern", id: "logging", applicability: "not-applicable", disposition: "not-applicable", reason: "No logging" });
-  expect((await call("record", { op: "concern", id: "logging", reinstate: true })).result.outstanding.concerns).toHaveLength(7);
+  expect((await call("record", { op: "concern", id: "logging", reinstate: true })).result.outstanding.concerns).toHaveLength(8);
 });
 it("requires requirements and checks before leaving specify", async () => {
   await toSpecify();

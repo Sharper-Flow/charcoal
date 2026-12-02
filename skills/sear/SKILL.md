@@ -74,10 +74,14 @@ concerns. Never discard an agreed decision silently.
 
 ## Concerns and challenge
 
-Consider every catalogue concern: logging, error handling, security,
-observability, testing, data migration and context security, including untrusted
-content and overshared sensitive data. Raise applicable concerns even if the
-user did not. For each concern `id` returned by `subject` with `op: "resume"`, use `record` with `op: "concern"`
+Consider every catalogue concern: logging; error handling; security;
+observability; testing; data migration; context security (untrusted content and
+overshared sensitive data); and agent context cost, meaning the tool definitions,
+skill text and instruction text an agent host loads up front rather than on
+demand.
+Raise applicable concerns even if the user did not. Raise agent context cost before
+settling a choice of interface another agent will load, such as a tool surface,
+skill text or instruction files. For each concern `id` returned by `subject` with `op: "resume"`, use `record` with `op: "concern"`
 with a `reason` and either `applicability: "applicable"` and `disposition`
 `"decided"` or `"declined"`, or `applicability: "not-applicable"` and
 `disposition: "not-applicable"`. A not-applicable judgment is not a decline.

@@ -5,7 +5,7 @@ import type { Subject } from "./store.js";
 export const phases = ["orient", "draft", "clarify", "specify", "design", "challenge"] as const;
 export type Phase = typeof phases[number] | "extract";
 const fields = ["problem", "users", "goals", "constraints", "exclusions", "assumptions", "candidateChecks"] as const;
-const catalogue = ["logging", "error-handling", "security", "observability", "testing", "data-migration", "context-security"];
+const catalogue = ["logging", "error-handling", "security", "observability", "testing", "data-migration", "context-security", "agent-context-cost"];
 type Item = { id: string; phase: Phase; needsRework: boolean; [key: string]: unknown };
 export interface Records extends Record<string, unknown> {
   visited: Phase[];
