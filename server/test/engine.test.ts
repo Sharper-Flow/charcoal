@@ -53,28 +53,8 @@ it("seeds eight concerns and reports undisposed concerns", async () => {
   const r = (await call("subject/resume")).result;
   expect(r.records.concerns.map((c: any) => c.id)).toEqual(["logging", "error-handling", "security", "observability", "testing", "data-migration", "context-security", "agent-context-cost"]);
   expect(r.outstanding.concerns).toHaveLength(8);
-});
-it("keeps agent context cost open until disposition before confirmation", async () => {
-  const r = (await call("subject/resume")).result;
   expect(r.records.concerns).toContainEqual(expect.objectContaining({ id: "agent-context-cost", disposition: "open" }));
   expect(r.outstanding.concerns).toContainEqual(expect.objectContaining({ id: "agent-context-cost" }));
-  await call("create_subject", { name: "Extracted", command: "sear" });
-  const extracted = (await call("resume", { key: "extracted" })).result;
-  expect(extracted.records.concerns).toContainEqual(expect.objectContaining({ id: "agent-context-cost", disposition: "open" }));
-  expect(extracted.outstanding.concerns).toContainEqual(expect.objectContaining({ id: "agent-context-cost" }));
-  await call("resume");
-  await toClarify();
-  for (const id of ["logging", "error-handling", "security", "observability", "testing", "data-migration", "context-security"])
-    await call("record_concern", { id, applicability: "applicable", disposition: "decided", reason: "Handled" });
-  await call("advance", { destination: "specify" });
-  await call("record_requirement", { text: "Works" });
-  await call("advance", { destination: "design" });
-  await call("record_design", { boundaries: "a", ownership: "b", constraints: "c", rationale: "d", qualityScenarios: "e" });
-  await call("advance", { destination: "challenge" });
-  const check = async () => (await client.callTool({ name: "subject", arguments: { op: "check_confirmation", target: repo, key: "subject" } })).structuredContent as any;
-  expect((await check()).reason).toBe("concern_undisposed");
-  await call("record_concern", { id: "agent-context-cost", applicability: "applicable", disposition: "decided", reason: "Handled" });
-  expect((await check()).refused).toBe(false);
 });
 it("starts coal at orient and refuses skipped phases", async () => {
   expect((await call("subject/resume")).result.phase).toBe("orient");
@@ -273,14 +253,16 @@ it("refuses final confirmation until every completion condition and concern hold
   fs.writeFileSync(file, JSON.stringify(stored));
   expect((await check())).toMatchObject({ refused: false, result: { phase: "challenge" } });
 });
-it("reaches final confirmation through the tools alone", async () => {
+it("requires agent context cost disposition for final confirmation through the tools alone", async () => {
   const key = "extracted";
   await call("create_subject", { name: "Extracted", command: "sear" });
   const sear = (name: string, args: Record<string, unknown> = {}) => call(name, { key, ...args });
-  await sear("record_draft", { field: "problem", text: "Preserve data" });
+  const extracted = (await sear("record_draft", { field: "problem", text: "Preserve data" })).result;
+  expect(extracted.records.concerns).toContainEqual(expect.objectContaining({ id: "agent-context-cost", disposition: "open" }));
+  expect(extracted.outstanding.concerns).toContainEqual(expect.objectContaining({ id: "agent-context-cost" }));
   await sear("sear_enter_clarify");
   await sear("record_question", { text: "Scope?", answer: "Small", quotedWording: "small", settle: true });
-  for (const id of ["logging", "error-handling", "security", "observability", "testing", "data-migration", "context-security", "agent-context-cost"])
+  for (const id of ["logging", "error-handling", "security", "observability", "testing", "data-migration", "context-security"])
     await sear("record_concern", { id, applicability: "applicable", disposition: "decided", reason: "Handled" });
   await sear("advance", { destination: "specify" });
   await sear("record_requirement", { text: "Works", critical: true, check: "It works" });
@@ -291,6 +273,8 @@ it("reaches final confirmation through the tools alone", async () => {
   const check = async () => (await client.callTool({ name: "subject", arguments: { op: "check_confirmation", target: repo, key } })).structuredContent as any;
   expect((await check()).reason).toBe("impact_required");
   await sear("record_unknown", { id: unknown.id, text: "Load", impact: "Sizing" });
+  expect((await check()).reason).toBe("concern_undisposed");
+  await sear("record_concern", { id: "agent-context-cost", applicability: "applicable", disposition: "decided", reason: "Handled" });
   expect((await check()).refused).toBe(false);
 });
 it("requires reason for each concern disposition and reinstates concerns", async () => {
