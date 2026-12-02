@@ -1,0 +1,12 @@
+{
+  "hooks": {
+    "PreToolUse": [{
+      "matcher": "Write|Edit|MultiEdit|NotebookEdit",
+      "hooks": [{ "type": "command", "command": "node \"<CHARCOAL_DIR>/server/dist/hooks/claude-pre-tool-use.js\"" }]
+    }],
+    "SessionStart": [{
+      "matcher": "compact",
+      "hooks": [{ "type": "command", "command": "node \"<CHARCOAL_DIR>/server/dist/hooks/claude-session-start.js\"" }]
+    }]
+  }
+}
