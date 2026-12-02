@@ -9,9 +9,9 @@ into every session. This is a proposal, not accepted behavior.
 
 [Charcoal's earlier measurement](charcoal-tool-surface.md#context-cost-and-host-behavior)
 found 23 MCP tools and 11,670 serialized characters. That is a server payload
-measurement, not measured model context. Direct exposure in the branch's
-OpenCode configuration loaded the definitions up front; Claude Code can
-defer them. The tool count is not a universal budget.
+measurement, not measured model context. The branch's OpenCode configuration
+selected direct exposure, so OpenCode sessions load the definitions up front;
+Claude Code can defer them. The tool count is not a universal budget.
 
 The [engine-form decision](../../law/decisions/CHD-0004-engine-form.md#rejected-options)
 used research to choose typed MCP over a CLI. The relevant [tooling guidance,
@@ -20,8 +20,9 @@ also recommended a small task-shaped interface and deferred definitions.
 [The build review](charcoal-tool-surface.md#why-23-tools) found no decision
 about tool count or context budget. The implementation mapped most engine
 operations to individual tools, although neither the specification nor the
-engine-form decision required that mapping. A source citation answered one
-decision but did not put a neighboring finding in front of the next one.
+engine-form decision required that mapping. **Judgment:** this suggests a
+source citation answered one decision without putting a neighboring finding
+in front of the next one.
 
 The [engine-form decision](../../law/decisions/CHD-0004-engine-form.md#decision)
 now requires a plan that adds agent-facing tools to state their count and loaded
@@ -29,11 +30,11 @@ size. That is a plan-time obligation; it does not raise the concern during a
 session, and it names only tools, not other always-loaded context such as skill
 text or instruction files.
 
-The later [three-tool implementation](https://github.com/Sharper-Flow/charcoal/blob/e84cb38b0536e4e080ac49310d6db55f9a481a59/server/src/server.ts#L32-L95)
-is branch evidence, not the 23-tool measurement. At that revision the engine
-[seeds seven concerns](https://github.com/Sharper-Flow/charcoal/blob/e84cb38b0536e4e080ac49310d6db55f9a481a59/server/src/engine.ts#L5-L26),
-and the [concern operation](https://github.com/Sharper-Flow/charcoal/blob/e84cb38b0536e4e080ac49310d6db55f9a481a59/server/src/engine.ts#L163-L171)
-can only update an existing entry. The [/sear skill](https://github.com/Sharper-Flow/charcoal/blob/e84cb38b0536e4e080ac49310d6db55f9a481a59/skills/sear/SKILL.md#L75-L99)
+The [three-tool implementation](https://github.com/Sharper-Flow/charcoal/blob/e59dd5e5da064952d2c5b27060faa9045355a660/server/src/server.ts#L66-L153)
+merged with `/sear` is a later state, not the 23-tool measurement. At that
+revision the engine [seeds seven concerns](https://github.com/Sharper-Flow/charcoal/blob/e59dd5e5da064952d2c5b27060faa9045355a660/server/src/engine.ts#L8-L25),
+and the [concern operation](https://github.com/Sharper-Flow/charcoal/blob/e59dd5e5da064952d2c5b27060faa9045355a660/server/src/engine.ts#L168-L175)
+can only update an existing entry. The [/sear skill](https://github.com/Sharper-Flow/charcoal/blob/e59dd5e5da064952d2c5b27060faa9045355a660/skills/sear/SKILL.md#L75-L99)
 describes concern disposition near challenge, after design. That can catch an
 omission late but does not guarantee the concern informs the original choice.
 The [engine specification](../../law/specs/elicitation-engine.md#concerns) already
