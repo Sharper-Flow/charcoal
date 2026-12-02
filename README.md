@@ -1,8 +1,8 @@
 # Charcoal
 
-Charcoal is a planned plugin to help senior software engineers and coding agents prepare a repository or turn ideas into a complete specification.
+Charcoal helps senior software engineers and coding agents prepare a repository or turn ideas into a complete specification.
 
-Charcoal is in design. No commands are implemented yet.
+`/sear` refines the current subject into confirmed requirements and design. The other commands remain in design.
 
 ## What it will do
 
@@ -12,15 +12,15 @@ Charcoal is intended for engineers starting a project, refactoring an existing c
 - `/coal`: take ideas to confirmed requirements, acceptance criteria and design, leaving implementation planning to the user's own agents and tools.
 - `/sear`: refine and specify the topic already under discussion without starting the conversation over.
 
-These are planned entry points, not commands to run today. The intended output depends on the project and the decisions its user makes; Charcoal is not intended to choose product direction or other consequential decisions in secret.
+The intended output depends on the project and the decisions its user makes; Charcoal does not choose product direction or other consequential decisions in secret.
 
 ## Hosts
 
-The planned hosts are Claude Code CLI and OpenCode v2 CLI. The goal is equivalent behavior across both, not a separate product for each host.
+`/sear` runs on Claude Code CLI and OpenCode v2 CLI. The goal is equivalent behavior across both, not a separate product for each host.
 
 ## Installation
 
-Installation will use written instructions from this repository, optionally assisted by scripts, not a marketplace or package registry. It will require Node 20 or later; see the [runtime decision](.concord/law/decisions/CHD-0006-runtime.md).
+Install `/sear` from a clone using the [installation guide](INSTALL.md). Charcoal is not published to a marketplace or package registry.
 
 ## Research
 
@@ -41,7 +41,7 @@ The [product vision](.concord/docs/product-vision.md) describes the intended aud
 
 ## Repository layout
 
-`.concord/` is the Product knowledge home. `.concord/docs/` holds the research, the domain registry and the vision; `.concord/law/` holds Product law. Architecture decisions are in [`.concord/law/decisions/`](.concord/law/decisions/).
+`.concord/` is the Product knowledge home. `.concord/docs/` holds the research, the domain registry and the vision; `.concord/law/` holds Product law. Architecture decisions are in [`.concord/law/decisions/`](.concord/law/decisions/). `server/` holds the MCP server and engine, `skills/sear/` the shared skill, and `hosts/` the Claude Code and OpenCode adapters.
 
 ## Licence
 
