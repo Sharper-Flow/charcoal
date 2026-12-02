@@ -5,32 +5,57 @@ import path from "node:path";
 import { expect, it } from "vitest";
 import { defaultStateRoot } from "../src/repository.js";
 import { Store } from "../src/store.js";
-import { parseIcacls, resolveWindowsSids, windowsAclProtected } from "../src/windows-acl.js";
+import { parseIcacls, parseWhoami, windowsExecutable } from "../src/windows-acl.js";
+
+it("parses the final SID field rather than a SID-shaped account name", () => {
+  expect(parseWhoami('"DOMAIN\\S-1-5-32","S-1-5-21-101-202-303-1001"\r\n'))
+    .toEqual({ name: "DOMAIN\\S-1-5-32", sid: "S-1-5-21-101-202-303-1001" });
+});
 
 it.skipIf(process.platform !== "win32")("protects the Windows state root for the current user only", () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "charcoal-acl-test-"));
   const previous = process.env.LOCALAPPDATA;
   try {
     // Ensure the parent has an inheritable entry that the state root must remove.
-    execFileSync("icacls", [tmp, "/grant", "*S-1-1-0:(OI)(CI)R"], { stdio: "pipe" });
+    const icacls = windowsExecutable("icacls.exe");
+    execFileSync(icacls, [tmp, "/grant", "*S-1-1-0:(OI)(CI)R"], { stdio: "pipe" });
     process.env.LOCALAPPDATA = tmp;
     const root = defaultStateRoot();
+    fs.mkdirSync(root);
     new Store(root).list("identity");
 
-    const user = execFileSync("whoami", ["/user", "/fo", "csv", "/nh"], { encoding: "utf8" });
-    const sid = user.match(/S-1-(?:\d+-)*\d+/i)?.[0];
-    expect(sid).toBeTruthy();
+    const user = execFileSync(windowsExecutable("whoami.exe"), ["/user", "/fo", "csv", "/nh"], { encoding: "utf8" });
+    const identity = parseWhoami(user);
 
-    const output = execFileSync("icacls", [root], { encoding: "utf8" });
+    const output = execFileSync(icacls, [root], { encoding: "utf8" });
     const entries = parseIcacls(output, root);
-    expect(windowsAclProtected(root)).toBe(true);
+    expect(output).not.toContain("(I)");
     expect(entries.length).toBeGreaterThan(0);
     expect(entries.map((entry) => entry.permissions)).not.toContainEqual(expect.stringContaining("(I)"));
 
-    expect([...new Set(resolveWindowsSids(entries.map((entry) => entry.principal)))]).toEqual([sid]);
+    const allowed = [identity.name, identity.sid, `*${identity.sid}`].map((value) => value.toUpperCase());
+    expect(entries.every((entry) => allowed.includes(entry.principal.toUpperCase()))).toBe(true);
   } finally {
     if (previous === undefined) delete process.env.LOCALAPPDATA;
     else process.env.LOCALAPPDATA = previous;
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+it.skipIf(process.platform !== "win32")("refuses state access when SystemRoot is missing or relative", () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "charcoal-acl-refusal-"));
+  const previous = process.env.SystemRoot;
+  try {
+    for (const root of [undefined, "relative"]) {
+      if (root === undefined) delete process.env.SystemRoot;
+      else process.env.SystemRoot = root;
+      expect(() => new Store(path.join(tmp, "state")).list("identity"))
+        .toThrow(expect.objectContaining({ reason: "state_acl_failed" }));
+      expect(fs.existsSync(path.join(tmp, "state", "repos"))).toBe(false);
+    }
+  } finally {
+    if (previous === undefined) delete process.env.SystemRoot;
+    else process.env.SystemRoot = previous;
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });

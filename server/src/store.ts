@@ -5,7 +5,7 @@ import path from "node:path";
 import { Refusal } from "./errors.js";
 import { withSubjectLock } from "./lock.js";
 import { initialRecords } from "./engine.js";
-import { currentWindowsSid, parseIcacls, resolveWindowsSids, windowsAclProtected } from "./windows-acl.js";
+import { currentWindowsUser, parseIcacls, windowsExecutable } from "./windows-acl.js";
 
 export interface Subject {
   schemaVersion: 1;
@@ -35,16 +35,17 @@ export class Store {
   private windowsRootReady = false;
   constructor(readonly root: string, private now: () => Date = () => new Date(), private staleMs = 30_000) {}
 
-  private windowsAcl(dir: string, create: boolean): void {
+  private windowsAcl(dir: string): void {
     try {
-      const sid = currentWindowsSid();
-      if (create) execFileSync("icacls", [dir, "/inheritance:r", "/grant:r", `*${sid}:(OI)(CI)F`], { stdio: "pipe" });
-      const output = execFileSync("icacls", [dir], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+      const { name, sid } = currentWindowsUser();
+      const icacls = windowsExecutable("icacls.exe");
+      execFileSync(icacls, [dir, "/inheritance:r", "/grant:r", `*${sid}:(OI)(CI)F`], { stdio: "pipe" });
+      const output = execFileSync(icacls, [dir], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
       const entries = parseIcacls(output, dir);
-      const sids = resolveWindowsSids(entries.map((entry) => entry.principal));
-      if (!windowsAclProtected(dir) || !entries.length || entries.length !== sids.length ||
+      const principals = new Set([sid.toUpperCase(), `*${sid.toUpperCase()}`, name.toUpperCase()]);
+      if (!entries.length ||
           entries.some((entry) => entry.permissions.includes("(I)") || entry.permissions.includes("(DENY)")) ||
-          sids.some((entry) => entry.toUpperCase() !== sid.toUpperCase()) ||
+          entries.some((entry) => !principals.has(entry.principal.toUpperCase())) ||
           !entries.some((entry) => ["(F)", "(OI)", "(CI)"].every((flag) => entry.permissions.includes(flag)))) {
         throw new Error("State directory ACL is not restricted to the current user.");
       }
@@ -55,25 +56,12 @@ export class Store {
 
   private windowsRoot(): void {
     if (this.windowsRootReady) return;
-    const missing: string[] = [];
-    let dir = path.resolve(this.root);
-    while (!fs.existsSync(dir)) {
-      missing.push(dir);
-      const parent = path.dirname(dir);
-      if (parent === dir) throw new Refusal("state_acl_failed", "Cannot locate an existing parent for the state root.");
-      dir = parent;
+    try {
+      fs.mkdirSync(this.root, { recursive: true });
+    } catch (error) {
+      throw new Refusal("state_acl_failed", `Cannot create state root: ${error instanceof Error ? error.message : String(error)}`);
     }
-    for (const created of missing.reverse()) {
-      try {
-        fs.mkdirSync(created);
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
-        this.windowsAcl(created, false);
-        continue;
-      }
-      this.windowsAcl(created, true);
-    }
-    if (!missing.length) this.windowsAcl(path.resolve(this.root), false);
+    this.windowsAcl(path.resolve(this.root));
     this.windowsRootReady = true;
   }
 

@@ -1,4 +1,11 @@
 import { execFileSync } from "node:child_process";
+import path from "node:path";
+
+export function windowsExecutable(name: "whoami.exe" | "icacls.exe"): string {
+  const root = process.env.SystemRoot;
+  if (!root || !path.win32.isAbsolute(root)) throw new Error("SystemRoot must be an absolute path.");
+  return path.win32.join(root, "System32", name);
+}
 
 export function parseIcacls(output: string, directory: string): { principal: string; permissions: string }[] {
   return output.split(/\r?\n/).map((line) => {
@@ -11,36 +18,15 @@ export function parseIcacls(output: string, directory: string): { principal: str
     .map((entry) => ({ principal: entry[1], permissions: entry[2] }));
 }
 
-export function windowsAclProtected(directory: string): boolean {
-  const script = "$ErrorActionPreference = 'Stop'; (Get-Acl -LiteralPath ([Console]::In.ReadToEnd())).AreAccessRulesProtected";
-  const result = execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], {
-    encoding: "utf8", input: directory, stdio: ["pipe", "pipe", "pipe"],
-  }).trim();
-  if (result !== "True" && result !== "False") throw new Error("Cannot determine whether the state directory ACL is protected.");
-  return result === "True";
+export function parseWhoami(output: string): { name: string; sid: string } {
+  const sid = output.match(/"(S-1-(?:\d+-)*\d+)"\s*$/i)?.[1];
+  const name = output.match(/^\s*"((?:[^"]|"")*)"\s*,/)?.[1]?.replace(/""/g, '"');
+  if (!sid || !name) throw new Error("Unable to resolve the current user identity.");
+  return { name, sid };
 }
 
-export function resolveWindowsSids(names: string[]): string[] {
-  const script = String.raw`
-    $ErrorActionPreference = 'Stop'
-    $names = ConvertFrom-Json ([Console]::In.ReadToEnd())
-    $sids = @($names | ForEach-Object {
-      if ($_ -match '^\*?S-1-(\d+-)*\d+$') { $_.TrimStart('*') } else {
-        ([System.Security.Principal.NTAccount]::new($_)).Translate([System.Security.Principal.SecurityIdentifier]).Value
-      }
-    })
-    ConvertTo-Json -InputObject $sids -Compress
-  `;
-  return JSON.parse(execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], {
-    encoding: "utf8",
-    input: JSON.stringify(names),
-    stdio: ["pipe", "pipe", "pipe"],
-  })) as string[];
-}
-
-export function currentWindowsSid(): string {
-  const output = execFileSync("whoami", ["/user", "/fo", "csv", "/nh"], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
-  const sid = output.match(/S-1-(?:\d+-)*\d+/i)?.[0];
-  if (!sid) throw new Error("Unable to resolve the current user SID.");
-  return sid;
+export function currentWindowsUser(): { name: string; sid: string } {
+  return parseWhoami(execFileSync(windowsExecutable("whoami.exe"), ["/user", "/fo", "csv", "/nh"], {
+    encoding: "utf8", stdio: ["ignore", "pipe", "pipe"],
+  }));
 }

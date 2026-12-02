@@ -39,3 +39,7 @@ Engine, output and server tests call the MCP `subject`, `record` or `output` too
 | `design_incomplete` | `requires design before challenge and never advances out of challenge` |
 | `confirmation_phase`, `decision_open`, `impact_required`, `concern_undisposed` | `refuses final confirmation until every completion condition and concern holds` |
 | `decision_key_collision`, `decision_key_conflict`, `invalid_key` | `derives decision keys and refuses a collision with an existing decision`; `lets a pending candidate choose a new key after a collision`; `shares a key across a superseded decision chain` |
+
+| Store refusal | Evidence |
+| --- | --- |
+| `state_acl_failed` | Windows-only `refuses state access when SystemRoot is missing or relative` checks refusal before repository state is created; Windows CI runs the test. Command failures and unexpected ACL entries also refuse, but do not yet have separate injected-failure tests. |
