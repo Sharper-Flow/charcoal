@@ -50,4 +50,4 @@ The [product vision](.concord/docs/product-vision.md) describes the intended aud
 
 ## Licence
 
-Charcoal is dedicated to the public domain under the [Unlicense](LICENSE).
+Charcoal is dedicated to the public domain under the [Unlicense](LICENSE). The DejaVu font subsets embedded in `brand/` keep their own [licence](brand/fonts/DejaVu-LICENSE.txt).

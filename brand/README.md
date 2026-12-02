@@ -28,7 +28,7 @@ WOFF2 output needs the `brotli` Python module. The font licence is in [fonts/Dej
 
 ## PNG icons
 
-Render from the SVG with any headless Chromium (`chromium`, `chrome` or `chrome-headless-shell`), from the repository root:
+Render from the SVG with any headless Chromium (`chromium`, `chrome` or `chrome-headless-shell`), from the repository root. Add `--no-sandbox` where Chromium cannot use its sandbox, as in some containers:
 
 ```sh
 chromium --headless --hide-scrollbars --window-size=256,256 --screenshot=brand/icons/charcoal-icon-256.png "file://$PWD/brand/icons/charcoal-icon.svg"
