@@ -63,8 +63,8 @@ directly. The run transcript was not supplied for independent verification.
 The branch now returns JSON in text content as well as structured content
 (`server/src/server.ts:13-22`); the report attributes that correction to
 `8c6973b`. This does not prove the model can no longer bypass the host.
-The Claude hook matches `Write|Edit|MultiEdit|NotebookEdit`, not Bash
-(`hosts/claude/settings.hooks.json:2-6`).
+Charcoal registers no hook on the agent's other tools; Claude Code keeps only
+the `SessionStart` compaction hook (`hosts/claude/settings.hooks.json`).
 
 ## MCP, CLI or hybrid?
 

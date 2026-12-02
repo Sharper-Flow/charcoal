@@ -55,7 +55,7 @@ The server refuses final confirmation while a concern lacks a disposition. Every
 
 Refuse final confirmation until no unresolved decision could materially change scope or behavior, every critical requirement has an observable acceptance check, remaining unknowns and their impact are named, and the user has reviewed the requirements and design. The skill challenges the outputs and reviews them with the five CAFE(S) questions: clarity, actionability, fidelity, efficiency and security. It checks the intended reader, faithfulness to settled decisions, unnecessary exposure and noise.
 
-Before the first write, show detected or default locations and the proposed contents or changes. After final confirmation, write files, verify their contents, mark the subject confirmed, then remove its store entry. If a write or verification fails, retain recovery state and report the failure; do not claim completion. On retry after a crash, compare the bound output with files already written, complete only missing writes, and verify before removing state. Refuse unexpected changes or ownership conflicts rather than overwrite them. Recovery must not duplicate facts or ask the user to agree again to already settled decisions.
+Before the first write, show detected or default locations and the proposed contents or changes. After final confirmation, write files, verify their contents, mark the subject confirmed, then remove its store entry. If a write or verification fails, retain recovery state and report the failure; do not claim completion. On retry after a crash, compare the bound output with files already written, complete only missing writes, and verify before removing state. Refuse unexpected changes or ownership conflicts found by the final check before replacement rather than overwrite them. A change saved after that check and before replacement can be overwritten. Recovery must not duplicate facts or ask the user to agree again to already settled decisions.
 
 Confirmed decisions and specifications move to repository documents; after successful verification the store no longer holds them. Outputs are decisions and requirements, not a transcript, and each fact has one home with links from other documents. The engine produces no implementation plan.
 
@@ -69,7 +69,9 @@ Neither host can block reply text. The server cannot prevent an implementation p
 
 [Distribution and command names](../decisions/CHD-0002-distribution-and-commands.md) requires bare `/coal` and `/sear` on Claude Code CLI and OpenCode v2 CLI. Install instructions register the server at user scope. Host references describe [Claude skills](https://code.claude.com/docs/en/skills), [Claude MCP](https://code.claude.com/docs/en/mcp), [OpenCode commands](https://opencode.ai/docs/commands), [OpenCode skills](https://opencode.ai/docs/skills) and [OpenCode MCP servers](https://opencode.ai/docs/mcp-servers).
 
-The build must verify how an OpenCode command invokes a skill and whether a Claude user-level skill exposes a bare slash command. These entry mechanisms are not established by this specification.
+On Claude Code, a user-scope skill provides bare `/sear`, and a `SessionStart` compact hook restores context. This entry follows the vendor documentation for [skills](https://code.claude.com/docs/en/skills) and [hooks](https://code.claude.com/docs/en/hooks); a run has not yet verified it because login is required.
+
+On OpenCode, a `/sear` command file mentions `@sear` in its body, the user installs the skill, and a plugin restores context on compaction. The `@sear` entry through the command route was verified on OpenCode 2.4.1.
 
 ## Traceability
 
