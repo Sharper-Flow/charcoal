@@ -17,11 +17,11 @@ it("reads SID trustees and rights from a saved UTF-16LE security descriptor", ()
 });
 
 it("resolves fixed SDDL aliases to SIDs and retains unresolvable aliases", () => {
-  const acl = parseIcacls(Buffer.from("state\r\nD:P(A;OICI;FA;;;SY)(A;;FR;;;BA)(A;;FR;;;BU)(A;;FR;;;WD)(A;;FR;;;AU)(A;;FR;;;CO)(A;;FR;;;OW)(A;;FR;;;PU)(A;;FR;;;IU)(A;;FR;;;NS)(A;;FR;;;LS)(A;;FR;;;AN)(A;;FR;;;BG)(A;;FR;;;DA)(A;;FR;;;LA)\r\n", "utf16le"));
+  const acl = parseIcacls(Buffer.from("state\r\nD:P(A;OICI;FA;;;SY)(A;;FR;;;BA)(A;;FR;;;BU)(A;;FR;;;WD)(A;;FR;;;AU)(A;;FR;;;CO)(A;;FR;;;OW)(A;;FR;;;PU)(A;;FR;;;IU)(A;;FR;;;NS)(A;;FR;;;LS)(A;;FR;;;AN)(A;;FR;;;BG)(A;;FR;;;HO)(A;;FR;;;DA)(A;;FR;;;LA)\r\n", "utf16le"));
   expect(acl.entries.map(entry => entry.principal)).toEqual([
     "S-1-5-18", "S-1-5-32-544", "S-1-5-32-545", "S-1-1-0", "S-1-5-11",
     "S-1-3-0", "S-1-3-4", "S-1-5-32-547", "S-1-5-4", "S-1-5-20",
-    "S-1-5-19", "S-1-5-7", "S-1-5-32-546", "DA", "LA",
+    "S-1-5-19", "S-1-5-7", "S-1-5-32-546", "S-1-5-32-584", "DA", "LA",
   ]);
 });
 
