@@ -23,6 +23,12 @@ operations to individual tools, although neither the specification nor the
 engine-form decision required that mapping. A source citation answered one
 decision but did not put a neighboring finding in front of the next one.
 
+The [engine-form decision](../../law/decisions/CHD-0004-engine-form.md#decision)
+now requires a plan that adds agent-facing tools to state their count and loaded
+size. That is a plan-time obligation; it does not raise the concern during a
+session, and it names only tools, not other always-loaded context such as skill
+text or instruction files.
+
 The later [three-tool implementation](https://github.com/Sharper-Flow/charcoal/blob/e84cb38b0536e4e080ac49310d6db55f9a481a59/server/src/server.ts#L32-L95)
 is branch evidence, not the 23-tool measurement. At that revision the engine
 [seeds seven concerns](https://github.com/Sharper-Flow/charcoal/blob/e84cb38b0536e4e080ac49310d6db55f9a481a59/server/src/engine.ts#L5-L26),
