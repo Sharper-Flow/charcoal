@@ -3,8 +3,8 @@
 **Recommendation:** Keep the baseline concerns. Let a subject add its own
 concerns, and bring source-backed findings to the decisions they can change.
 Start with the agent-facing interface decision; do not load a research chapter
-into every session. Charcoal now pilots subject concerns and findings at
-agent-interface decisions; replays are pending.
+into every session. Charcoal pilots subject concerns and findings at
+agent-interface decisions.
 
 ## What the 23-tool case establishes
 
@@ -101,6 +101,6 @@ and no agreed choice is silently replaced or asked twice.
 
 An engine test can prove record, resume and confirmation behavior. A replay of
 each command is needed to check what the agent actually shows and when; recorded
-flags cannot prove it. No replay has run, and the historical case only shows
+flags cannot prove it. The historical case only shows
 where this design could have helped, not that it would have prevented the
 23-tool choice.
