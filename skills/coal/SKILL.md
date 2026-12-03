@@ -60,6 +60,34 @@ new answer with `record` with `op: "answer"`, or with `record` with `op: "questi
 decision's question text. Include the new `answer` and `revisitDecision` set to
 the decision's ID in the same call. Do not silently replace it.
 
+## Agent-interface decisions
+
+Before asking the user to choose an interface another agent loads (MCP tools,
+skills, instruction text or commands), call `record` with `op: "question"`,
+`decisionKind: "agent-interface"` and no `answer` or `settle`, in clarify,
+specify or design and before `op: "design"` records the boundary. Show the
+returned `findings` with the question as advisory evidence, separate from the
+user's answer; findings never settle the choice. Compare at least two viable
+surfaces on tool count, definition size and host deferral, and mark each figure
+as an estimate or a measurement. Record the user's choice with a later `answer`
+or `agree`, citing the finding IDs that mattered in its `rationale`.
+
+On resume, show each `staleFindings` entry to the user. To keep its record,
+call `record` with `op: "rework"`, `collection` `"questions"` or `"decisions"`,
+the entry's `recordId` as `id` and the reason to keep it as `text`; otherwise
+revisit the decision. An open question or pending decision takes current
+versions when answered or agreed. If a finding conflicts with an agreed
+decision, show the conflict and revisit it; never change it silently. When you
+find a concern specific to the subject, raise it with `record`, `op: "concern"`,
+`add: true`, a kebab-case `id`, `reason` and optional `link`.
+
+Before disposing `agent-context-cost`, check every agreed agent-interface
+decision for `findingRefs`. For one without, revisit it with `destination:
+"clarify"`, call `record` with `op: "question"`, the decision's question text,
+`decisionKind: "agent-interface"` and no `answer`, show the findings, then
+record the user's choice with `op: "answer"` and `revisitDecision`. Other
+revisit questions carry no `decisionKind`.
+
 ## Specify and design
 
 After consequential decisions are resolved, use `record` with `op: "advance"` and `destination: "specify"`. Use
