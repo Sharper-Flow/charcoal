@@ -7,6 +7,7 @@ Engine, output and server tests call the MCP `subject`, `record` or `output` too
 
 | Specification obligation | Evidence |
 | --- | --- |
+| Coal journey from orient to verified outputs | `takes a coal subject through every phase to verified outputs`. User agreement and review are skill-only. |
 | Example 1: investigate repository facts | Skill-only. |
 | Example 2: dependency-ordered questions | `refuses unknown question dependencies`; ordering and presentation are skill-only. |
 | Example 3: no implementation plan | `refuses arbitrary output kinds or supplied Markdown`; plan content and replies are skill-only. |

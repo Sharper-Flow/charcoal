@@ -27,16 +27,17 @@ Register the built server at user scope:
 claude mcp add --scope user charcoal -- node "$CHARCOAL_DIR/server/dist/index.js"
 mkdir -p "$HOME/.claude/skills"
 ln -s "$CHARCOAL_DIR/skills/sear" "$HOME/.claude/skills/sear"
+ln -s "$CHARCOAL_DIR/skills/coal" "$HOME/.claude/skills/coal"
 ```
 
-Alternatively copy `skills/sear/` to `~/.claude/skills/sear/`. Merge the
+Alternatively copy `skills/sear/` and `skills/coal/` to their matching directories under `~/.claude/skills/`. Merge the
 entries in `hosts/claude/settings.hooks.json` into `~/.claude/settings.json`,
 preserving existing settings and hooks. Replace `<CHARCOAL_DIR>` in the hook
 commands with the absolute path to this clone.
 
-Restart Claude Code in a Git repository. Verify that bare `/sear` appears in
+Restart Claude Code in a Git repository. Verify that bare `/sear` and `/coal` appear in
 the command list and that the Charcoal server and its tools are listed in
-`/mcp`. Start `/sear` in an existing conversation. The [Claude skill](https://code.claude.com/docs/en/skills),
+`/mcp`. Start `/sear` in an existing conversation or `/coal` with an idea. The [Claude skill](https://code.claude.com/docs/en/skills),
 [MCP](https://code.claude.com/docs/en/mcp) and [hook](https://code.claude.com/docs/en/hooks)
 documentation describes these user-scope integrations.
 
@@ -71,13 +72,15 @@ Install the user-scope skill and command:
 ```sh
 mkdir -p "$HOME/.config/opencode/skills" "$HOME/.config/opencode/commands"
 ln -s "$CHARCOAL_DIR/skills/sear" "$HOME/.config/opencode/skills/sear"
+ln -s "$CHARCOAL_DIR/skills/coal" "$HOME/.config/opencode/skills/coal"
 cp "$CHARCOAL_DIR/hosts/opencode/commands/sear.md" "$HOME/.config/opencode/commands/sear.md"
+cp "$CHARCOAL_DIR/hosts/opencode/commands/coal.md" "$HOME/.config/opencode/commands/coal.md"
 ```
 
-Alternatively copy the skill directory instead of linking it. Restart OpenCode
-in a Git repository. Verify that bare `/sear` appears in the command list and
+Alternatively copy the skill directories instead of linking them. Restart OpenCode
+in a Git repository. Verify that bare `/sear` and `/coal` appear in the command list and
 that `/mcps` shows Charcoal connected with its tools available; start `/sear`
-in an existing conversation. The OpenCode documentation covers
+in an existing conversation or `/coal` with an idea. The OpenCode documentation covers
 [MCP configuration](https://opencode.ai/docs/mcp-servers/#config), user
 [skills](https://opencode.ai/docs/skills/#discovery),
 [commands](https://opencode.ai/docs/commands/#markdown) and
@@ -96,10 +99,11 @@ Restart the host and repeat its verification.
 
 Remove the Charcoal user-scope server registration from each host you configured.
 For Claude, use `claude mcp remove --scope user charcoal`, remove
-`~/.claude/skills/sear`, and remove only the Charcoal hook entries from
+`~/.claude/skills/sear` and `~/.claude/skills/coal`, and remove only the Charcoal hook entries from
 `~/.claude/settings.json`. For OpenCode, remove `mcp.servers.charcoal` and
 the Charcoal directory from the `plugins` array in the user config, then remove
-`~/.config/opencode/skills/sear` and `~/.config/opencode/commands/sear.md`.
+`~/.config/opencode/skills/sear`, `~/.config/opencode/skills/coal`,
+`~/.config/opencode/commands/sear.md` and `~/.config/opencode/commands/coal.md`.
 Remove the clone only after removing
 symlinks and registrations. Uninstalling does not remove in-progress subject
 state or confirmed repository documents.
