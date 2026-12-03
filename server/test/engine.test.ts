@@ -54,6 +54,52 @@ it("seeds eight concerns and reports undisposed concerns", async () => {
   expect(r.records.concerns).toContainEqual(expect.objectContaining({ id: "agent-context-cost", disposition: "open" }));
   expect(r.outstanding.concerns).toContainEqual(expect.objectContaining({ id: "agent-context-cost" }));
 });
+it("adds a subject concern and preserves its origin through disposition and reinstatement", async () => {
+  const added = await call("record", { op: "concern", id: "vendor-risk", add: true, reason: "Vendor dependency", link: "https://example.com/risk" });
+  expect(added.refused).toBe(false);
+  expect(added.result.records.concerns).toContainEqual(expect.objectContaining({ id: "vendor-risk", phase: "orient", disposition: "open", applicability: "proposed-applicable", raisedReason: "Vendor dependency", link: "https://example.com/risk" }));
+  await call("record", { op: "concern", id: "vendor-risk", disposition: "declined", applicability: "applicable", reason: "Deferred" });
+  await call("record", { op: "concern", id: "vendor-risk", reinstate: true });
+  const resumed = (await call("subject", { op: "resume" })).result;
+  expect(resumed.outstanding.concerns).toContainEqual(expect.objectContaining({ id: "vendor-risk", disposition: "open", reason: "", raisedReason: "Vendor dependency", link: "https://example.com/risk" }));
+});
+it("refuses invalid subject concern additions without changing state", async () => {
+  const before = (await call("subject", { op: "resume" })).result;
+  for (const [args, reason] of [
+    [{ id: "logging", add: true, reason: "Duplicate" }, "concern_exists"],
+    [{ id: "Bad_ID", add: true, reason: "Invalid" }, "invalid_key"],
+    [{ id: "x".repeat(124), add: true, reason: "Invalid" }, "invalid_key"],
+    [{ id: "vendor-risk", add: true }, "reason_required"],
+    [{ id: "vendor-risk", add: true, reason: "Risk", disposition: "declined" }, "invalid_record"],
+    [{ id: "logging", link: "https://example.com" }, "invalid_record"],
+  ] as const) expect((await call("record", { op: "concern", ...args })).reason).toBe(reason);
+  expect((await call("subject", { op: "resume" })).result).toEqual(before);
+  await call("record", { op: "concern", id: "vendor-risk", add: true, reason: "Risk" });
+  expect((await call("record", { op: "concern", id: "vendor-risk", add: true, reason: "Duplicate" })).reason).toBe("concern_exists");
+  const file = storedSubject();
+  const stored = JSON.parse(fs.readFileSync(file, "utf8"));
+  stored.records.concerns = stored.records.concerns.filter((c: any) => c.id !== "agent-context-cost");
+  fs.writeFileSync(file, JSON.stringify(stored));
+  expect((await call("record", { op: "concern", id: "agent-context-cost", add: true, reason: "Catalogue" })).reason).toBe("concern_exists");
+});
+it.each([false, true])("revisits a concern added during extraction, dispositioned in clarify: %s", async (dispositioned) => {
+  await call("record", { op: "create", name: "Extracted", command: "sear" });
+  const key = "extracted";
+  const added = await call("record", { op: "concern", key, id: "vendor-risk", add: true, reason: "Risk" });
+  expect(added.refused).toBe(false);
+  expect(added.result.records.concerns.find((c: any) => c.id === "vendor-risk").phase).toBe("extract");
+  await call("record", { op: "draft", key, field: "problem", text: "Problem" });
+  await call("record", { op: "enter_clarify", key });
+  if (dispositioned) await call("record", { op: "concern", key, id: "vendor-risk", disposition: "decided", applicability: "applicable", reason: "Handled" });
+  const revisited = (await call("record", { op: "revisit", key, destination: "draft", decisionIds: [] })).result;
+  const concern = revisited.records.concerns.find((c: any) => c.id === "vendor-risk");
+  expect(concern.needsRework).toBe(dispositioned);
+  expect(concern.phase).toBe(dispositioned ? "clarify" : "extract");
+  if (dispositioned) {
+    expect((await call("record", { op: "advance", key, destination: "clarify" })).reason).toBe("rework_required");
+    expect((await call("record", { op: "rework", key, collection: "concerns", id: "vendor-risk", text: "Still handled" })).result.records.concerns.find((c: any) => c.id === "vendor-risk").needsRework).toBe(false);
+  }
+});
 it("starts coal at orient and refuses skipped phases", async () => {
   expect((await call("subject", { op: "resume" })).result.phase).toBe("orient");
   expect((await call("record", { op: "advance", destination: "clarify" })).reason).toBe("invalid_transition");
@@ -273,7 +319,12 @@ it("requires agent context cost disposition for final confirmation through the t
   await sear("unknown", { id: unknown.id, text: "Load", impact: "Sizing" });
   expect((await check()).reason).toBe("concern_undisposed");
   await sear("concern", { id: "agent-context-cost", applicability: "applicable", disposition: "decided", reason: "Handled" });
+  await sear("concern", { id: "vendor-risk", add: true, reason: "Vendor dependency" });
+  expect((await check()).reason).toBe("concern_undisposed");
+  await sear("concern", { id: "vendor-risk", applicability: "applicable", disposition: "declined", reason: "Deferred" });
   expect((await check()).refused).toBe(false);
+  await sear("concern", { id: "vendor-risk", reinstate: true });
+  expect((await check()).reason).toBe("concern_undisposed");
 });
 it("requires reason for each concern disposition and reinstates concerns", async () => {
   expect((await call("record", { op: "concern", id: "logging", applicability: "applicable", disposition: "declined" })).reason).toBe("reason_required");

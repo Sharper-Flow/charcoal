@@ -14,6 +14,7 @@ Engine, output and server tests call the MCP `subject`, `record` or `output` too
 | Example 4: present extracted decisions | `requires quoted candidate wording and keeps extracted draft material as draft`; presentation is skill-only. |
 | Example 9: resume without re-asking | `returns phase, open items and settled decisions on resume`; avoiding repetition is skill-only. |
 | Example 10 and concerns | `seeds eight concerns and reports undisposed concerns`; `requires agent context cost disposition for final confirmation through the tools alone`; `refuses final confirmation until every completion condition and concern holds`. Applicability is skill-only. |
+| Subject concerns | `adds a subject concern and preserves its origin through disposition and reinstatement`; `refuses invalid subject concern additions without changing state`; `revisits a concern added during extraction, dispositioned in clarify: …`. |
 | Decisions, not transcript; one home | `uses defaults and renders every settled decision with one exact marker`; `renders the correction but not a candidate the user did not accept`; `shares a key across a superseded decision chain`; `writes the bound files, verifies them and removes recovery state without changing Git index, HEAD or refs`. Other transcript and duplication judgments are skill-only. |
 | CAFE(S) review | Skill-only. |
 | Revisits | `requires a revisit before a changed answer`; `rejects revisit forward until downstream requirements are reworked`; `refuses to advance past a decision under revisit until it is answered`; `flags dispositioned concerns, not open ones, on revisit`; `refuses revisiting extraction, which would bypass rework`; `starts coal at orient and refuses skipped phases`. |
@@ -31,6 +32,7 @@ Engine, output and server tests call the MCP `subject`, `record` or `output` too
 | `unknown_dependency` | `refuses unknown question dependencies` |
 | `decision_conflict` | `requires a revisit before a changed answer`; `refuses a conflicting answer to a second instance of an agreed question` |
 | `reason_required` | `requires reason for each concern disposition and reinstates concerns` |
+| `concern_exists`, `invalid_key` | `refuses invalid subject concern additions without changing state` |
 | `check_required` | `requires requirements and checks before leaving specify`; `refuses final confirmation until every completion condition and concern holds` |
 | `specify_incomplete` | `requires requirements and checks before leaving specify`; `refuses to leave specify when stored critical requirements lack checks` |
 | `invalid_transition` | `starts coal at orient and refuses skipped phases`; `enters clarify from extraction after a draft field or gap`; `requires design before challenge and never advances out of challenge`; `refuses revisiting extraction, which would bypass rework` |

@@ -44,8 +44,11 @@ function decisionChain(r: Records, current: Item): Item[] {
   }
   return chain;
 }
+function validKey(value: unknown): value is string {
+  return typeof value === "string" && value.length <= 123 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value);
+}
 function decisionKey(r: Records, question: unknown, supplied: unknown, previous?: Item, checkCollision = true): string {
-  if (supplied !== undefined && (typeof supplied !== "string" || supplied.length > 123 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(supplied))) {
+  if (supplied !== undefined && !validKey(supplied)) {
     fail("invalid_key", "Decision keys must be kebab case and at most 123 characters.");
   }
   const locked = previous && decisionChain(r, previous).find(d => d.status === "settled" || d.status === "revisiting")?.decisionKey;
@@ -166,6 +169,15 @@ export function operate(subject: Subject, action: string, a: Record<string, any>
       break;
     }
     case "concern": {
+      if (a.add === true) {
+        if (a.disposition !== undefined || a.applicability !== undefined || a.reinstate === true) fail("invalid_record", "A new concern cannot be dispositioned or reinstated in the same call.");
+        if (!validKey(a.id)) fail("invalid_key", "Concern IDs must be kebab case and at most 123 characters.");
+        if (catalogue.includes(a.id) || r.concerns.some(c => c.id === a.id)) fail("concern_exists", "The concern ID is already in use.");
+        if (!text(a.reason)) fail("reason_required", "A reason is required.");
+        r.concerns.push({ id: a.id, phase, needsRework: false, applicability: "proposed-applicable", disposition: "open", reason: "", raisedReason: a.reason, ...(a.link !== undefined ? { link: a.link } : {}) });
+        break;
+      }
+      if (a.link !== undefined) fail("invalid_record", "A link is only accepted when adding a concern.");
       const c = get(r, "concerns", a.id);
       if (a.reinstate) { c.disposition = "open"; c.reason = ""; c.needsRework = false; break; }
       if (!["decided", "declined", "not-applicable"].includes(a.disposition)) fail("disposition_required", "A concern disposition is required.");

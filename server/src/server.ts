@@ -90,7 +90,7 @@ export function createServer(options: { stateRoot?: string; now?: () => Date; be
       z.strictObject({ op: z.literal("agree"), ...base, id: str, choice: str.optional(), rationale: str.optional(), quotedWording: str.optional(), decisionKey: str.optional() }),
       z.strictObject({ op: z.literal("question"), ...base, text: str, dependsOn: z.array(str).optional(), ...answerFields }),
       z.strictObject({ op: z.literal("answer"), ...base, id: str, ...answerFields }),
-      z.strictObject({ op: z.literal("concern"), ...base, id: str, applicability: str.optional(), disposition: str.optional(), reason: str.optional(), reinstate: z.boolean().optional() }),
+      z.strictObject({ op: z.literal("concern"), ...base, id: str, add: z.boolean().optional(), link: str.optional(), applicability: str.optional(), disposition: str.optional(), reason: str.optional(), reinstate: z.boolean().optional() }),
       z.strictObject({ op: z.literal("requirement"), ...base, id: str.optional(), text: str, critical: z.boolean().optional(), check: str.optional() }),
       z.strictObject({ op: z.literal("unknown"), ...base, id: str.optional(), text: str, impact: str.optional() }),
       z.strictObject({ op: z.literal("design"), ...base, boundaries: str, ownership: str, constraints: str, rationale: str, qualityScenarios: str }),
@@ -100,7 +100,7 @@ export function createServer(options: { stateRoot?: string; now?: () => Date; be
       z.strictObject({ op: z.literal("revisit"), ...base, destination: str, decisionIds: z.array(str) }),
     ]);
   server.registerTool("record", {
-    description: "Change subject state. Every operation requires target, the repository directory; all but create and cleanup also take the subject key and expectedVersion, the version returned by the last read or mutation. Abandon and cleanup with confirm true delete state. Other operations: create, rename, draft, candidate, agree, question, answer, concern, requirement, unknown, design, rework, enter_clarify, advance, revisit.",
+    description: "Change subject state. Every operation requires target, the repository directory; all but create and cleanup also take the subject key and expectedVersion, the version returned by the last read or mutation. Abandon and cleanup with confirm true delete state. Concern accepts add and link to raise a subject concern. Other operations: create, rename, draft, candidate, agree, question, answer, concern, requirement, unknown, design, rework, enter_clarify, advance, revisit.",
     annotations: { destructiveHint: true, openWorldHint: false },
     inputSchema: advertise(recordSchema),
   }, input => result(async () => {
