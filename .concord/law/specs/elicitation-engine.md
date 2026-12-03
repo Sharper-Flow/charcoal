@@ -25,7 +25,7 @@ Every session operation takes a target directory and resolves repository identit
 - **Submit extracted candidates:** During `/sear` entry, submit conversation-derived candidates and the user's quoted wording for each. The server records them as pending, not settled, and refuses candidates without that wording. Draft material that is not a decision remains identifiable as a draft.
 - **Agree or correct:** Given a pending candidate or answer and the user's acceptance or correction, record the resulting decision as settled, preserving wording where it binds. A correction must not be treated as acceptance of the original. Refuse an absent candidate or answer; neither operation writes repository files.
 - **Record a question and answer:** Given the question, its dependencies and the user's answer, keep the decision and its status, not a transcript. Unanswered questions remain open. Do not silently replace an agreed decision; revisit it when a later answer changes it.
-- **Record a concern:** Given a catalogue concern, record it as decided, declined, or not applicable, with a reason. Refuse a missing disposition or reason. The user can reinstate a concern, returning it to open until decided or declined.
+- **Record a concern:** Add a subject concern with a kebab-case ID, reason and optional link. Start it open and proposed-applicable; preserve its raised reason and link through disposition and reinstatement. Refuse a missing reason and malformed, duplicate or catalogue IDs. Given a catalogue or subject concern, record it as decided, declined, or not applicable, with a reason. Refuse a missing disposition or reason. The user can reinstate a concern, returning it to open until decided or declined.
 - **Advance or revisit:** Given a destination and the current state, move only as the phase rules allow. Return the new phase and outstanding work; refuse an invalid move without altering state.
 - **Final confirmation:** Given the user's confirmation of the presented requirements and design, refuse unless the completion conditions and concern dispositions hold. Bind confirmation to the shown contents, paths, target working tree and state version. A change to any of these requires a fresh confirmation.
 - **Write confirmed outputs:** Given that confirmation, write only the bound output through the server, following [output ownership](../decisions/CHD-0008-output-layout.md). Refuse an unconfirmed, stale or mismatched output and any path that violates ownership. Report each written or refused file.
@@ -49,7 +49,15 @@ Missing or uncertain material becomes clarify items. After extraction and review
 
 The starting catalogue contains logging; error handling; security; observability; testing; data migration; context security (untrusted content and overshared sensitive data); and agent context cost, meaning the tool definitions, skill text and instruction text an agent host loads up front rather than on demand. The model proposes applicability; it does not silently omit a concern. Before final confirmation, the user sees concerns judged not applicable, each with a one-line reason, and can reinstate any.
 
+Subject concerns follow the same applicability, disposition, reinstatement and rework rules as catalogue concerns.
+
 The server refuses final confirmation while a concern lacks a disposition. Every applicable concern must be decided or explicitly declined. A not-applicable judgment is not a decline and must retain its reason. This records the review; it does not prove that the model identified every concern.
+
+## Decision findings
+
+A question or extracted candidate tagged as an agent-interface decision returns matching findings and stores references to their IDs and versions. A tagged question cannot include an answer or settlement in the same call. On answer, agree or a revisit answer, references carry to the resulting decision at current versions; references to removed findings are dropped. Resume returns current findings for referenced open questions and pending or revisiting decisions.
+
+The server computes stale references when a finding's version has changed or the finding has been removed, for open questions and non-superseded decisions. Stale references count as outstanding rework and block advance and confirmation, not output proposal, a confirmed write or cleanup. Rework to keep the record refreshes its references and records changed rework context; a revisit answer refreshes the replacement's references. Neither route silently changes an agreed choice.
 
 ## Final confirmation and writing
 
@@ -58,6 +66,8 @@ Refuse final confirmation until no unresolved decision could materially change s
 Before the first write, show detected or default locations and the proposed contents or changes. After final confirmation, write files, verify their contents, mark the subject confirmed, then remove its store entry. If a write or verification fails, retain recovery state and report the failure; do not claim completion. On retry after a crash, compare the bound output with files already written, complete only missing writes, and verify before removing state. Refuse unexpected changes or ownership conflicts found by the final check before replacement rather than overwrite them. A change saved after that check and before replacement can be overwritten. Recovery must not duplicate facts or ask the user to agree again to already settled decisions.
 
 Confirmed decisions and specifications move to repository documents; after successful verification the store no longer holds them. Outputs are decisions and requirements, not a transcript, and each fact has one home with links from other documents. The engine produces no implementation plan.
+
+Written decision documents list finding references with their IDs and stored versions, and, when the finding exists, its Charcoal repository source path and anchor. A removed finding is listed by ID and version only.
 
 ## Gate
 
@@ -87,6 +97,11 @@ The server checks recorded state at its operation seam; a recorded assertion alo
 | Example 4: present extracted decisions | Submit candidates as pending; agree or correct settles them. Presentation itself is skill-only. |
 | Example 9: resume without re-asking | Resume returns phase, open items and settled decisions; avoiding repeated questions is skill-only. |
 | Example 10 and concerns | Refuse confirmation for missing dispositions; raising an applicable untrusted-content concern remains a skill judgment. |
+| Subject concerns | Example 12's concern: add a subject concern with its origin; apply concern disposition, reinstatement and rework rules. Raising a subject concern remains a skill judgment. |
+| Decision findings and reference delivery | Example 12's findings: return findings for tagged questions and candidates and refuse a tagged question answered or settled in the same call; retain and refresh references through answer, agree and revisit. Tagging a choice and presenting findings to the user remain skill-only. |
+| Decision finding references in outputs | Render stored references in decision documents, including source path and anchor for findings still in the index. |
+| Stale findings and rework | Compute stale references and block advance until reworked; refresh or remove references during rework or revisit. |
+| Stale finding confirmation and output | Refuse confirmation for stale references; allow proposal, confirmed write and cleanup. |
 | Decisions, not transcript; one home | Check stored decision status and verified transfer before state removal; semantic duplication and transcript detection need skill review. |
 | CAFE(S) review | Skill-only: clarity, fidelity and exposure require judgment; a server flag cannot prove review quality. |
 | Revisits | Refuse skipped phases and unresolved affected work; accept a recorded return to an earlier phase. |

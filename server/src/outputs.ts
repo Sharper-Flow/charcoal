@@ -3,7 +3,7 @@ import { createHash, randomUUID } from "node:crypto";
 import * as fs from "node:fs";
 import path from "node:path";
 import { Refusal } from "./errors.js";
-import { ensureDecisionKeys, type Records } from "./engine.js";
+import { ensureDecisionKeys, findingReferences, type FindingIndex, type Records } from "./engine.js";
 import type { Subject } from "./store.js";
 
 export const outputMarker = (key: string): string => `<!-- Charcoal: ${key} -->`;
@@ -119,7 +119,7 @@ function recordsHash(subject: Subject): string {
 function digest(subject: Subject, proposal: Omit<Proposal, "bindingDigest" | "status">): string {
   return hash(canonical({ subjectKey: subject.key, identity: proposal.identity, worktree: proposal.worktree, files: proposal.files.map(({ path, sha256, priorSha256 }) => ({ path, sha256, priorSha256 })), stateVersion: proposal.stateVersion, recordsVersion: proposal.recordsVersion }));
 }
-export function propose(subject: Subject, identity: string, root: string, locations: Locations): { proposal: Proposal; files: unknown[] } {
+export function propose(subject: Subject, identity: string, root: string, locations: Locations, index: FindingIndex): { proposal: Proposal; files: unknown[] } {
   if (subject.phase !== "challenge") throw new Refusal("wrong_phase", "Output proposal requires the challenge phase.");
   ensureDecisionKeys(subject);
   const requirements = path.posix.join(detect(root, locations.requirements, ["docs/specs", "specs"], "docs/specs"), subject.key, "requirements.md");
@@ -142,7 +142,14 @@ export function propose(subject: Subject, identity: string, root: string, locati
         if (previous.status === "settled") chain.push(previous);
         current = previous;
       }
-      return { path: file, key, content: header + `# Decision: ${present(decision.question)}\n\n` + chain.map((d, i) => `${i ? "## Superseded choice" : "## Choice"}\n\n${present(d.choice)}\n\n${section("Rationale", d.rationale)}\n${section("Quoted wording", d.quotedWording)}`).join("\n") };
+      return { path: file, key, content: header + `# Decision: ${present(decision.question)}\n\n` + chain.map((d, i) => {
+        const refs = findingReferences(d);
+        const findings = refs.length ? `\n## Finding references\n\n${refs.map(ref => {
+          const finding = index.byId(ref.id);
+          return `- ${ref.id} (version ${ref.version})${finding ? ` — Charcoal repository: ${finding.source}#${finding.anchor}` : ""}`;
+        }).join("\n")}\n` : "";
+        return `${i ? "## Superseded choice" : "## Choice"}\n\n${present(d.choice)}\n\n${section("Rationale", d.rationale)}\n${section("Quoted wording", d.quotedWording)}${findings}`;
+      }).join("\n") };
     })];
   const shown: unknown[] = [];
   const files = rendered.map(f => {

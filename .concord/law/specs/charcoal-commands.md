@@ -49,6 +49,8 @@ The setup plan is done when every applicable item has a disposition and the user
 
 `/coal` is done only when no unresolved decision could materially change scope or behaviour, every critical requirement has an observable acceptance check, remaining unknowns and their impact are named, and the user has confirmed the requirements and design. It must not produce an implementation plan; the user's own agents and tools plan implementation.
 
+In `/coal` and `/sear`, before a choice of an interface another agent loads (MCP tools, skills, instruction text or commands) settles, Charcoal must show the relevant findings from its research. Findings are advisory and separate from the user's answer; they do not settle the choice. Charcoal must also raise concerns specific to the subject when it finds them; those concerns follow the same rules as the cross-cutting concerns.
+
 ## `/sear`: the current subject
 
 `/sear` uses the same engine as `/coal`, entered mid-conversation and scoped to the subject under discussion. It must extract what the conversation already settled and present those decisions for the user to confirm, identify gaps, then continue from `/coal`'s clarify phase for that subject. It must not restart the conversation or re-ask a settled decision as though it were unknown.
@@ -68,6 +70,7 @@ The setup plan is done when every applicable item has a disposition and the user
 9. **Given** a session is interrupted during clarification, **when** it resumes, **then** Charcoal returns to the open decision without re-asking settled decisions.
 10. **Given** untrusted content is applicable to the work but the user has not raised it, **when** a command prepares to close, **then** Charcoal raises the concern and records a decision or explicit decline.
 11. **Given** investigation finds repository structure that hinders agents, **when** `/charcoal` produces the plan, **then** it recommends the structural change with its research trace and does not make the change itself.
+12. **Given** `/sear` extracts a choice of MCP tools and finds a subject-specific concern, **when** it presents the choice for confirmation, **then** it shows the relevant findings as advice separate from the user's answer before the choice settles, and raises the concern for a decision or explicit decline under the cross-cutting concern rules.
 
 ## Out of scope
 

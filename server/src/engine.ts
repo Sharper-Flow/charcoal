@@ -1,6 +1,31 @@
 import { randomUUID } from "node:crypto";
 import { Refusal } from "./errors.js";
 import type { Subject } from "./store.js";
+import { findingById, findingsFor, type DecisionKind, type Finding } from "./findings.js";
+
+export type FindingIndex = { forKind: (kind: DecisionKind) => readonly Finding[]; byId: (id: string) => Finding | undefined };
+export const defaultFindingIndex: FindingIndex = { forKind: findingsFor, byId: findingById };
+type FindingRef = { id: string; version: number };
+export function findingReferences(record: Record<string, unknown>): FindingRef[] {
+  return (record.findingRefs as FindingRef[] | undefined) ?? [];
+}
+function refresh(index: FindingIndex, ...records: (Item | undefined)[]): FindingRef[] {
+  const ids = new Set(records.flatMap(record => record ? findingReferences(record).map(ref => ref.id) : []));
+  return [...ids].flatMap(id => {
+    const finding = index.byId(id);
+    return finding ? [{ id: finding.id, version: finding.version }] : [];
+  });
+}
+function publicFinding({ id, version, summary, limits, source, anchor }: Finding) {
+  return { id, version, summary, limits, source, anchor };
+}
+function withFindings(record: Item, index: FindingIndex): Item {
+  const findings = findingReferences(record).flatMap(ref => {
+    const finding = index.byId(ref.id);
+    return finding ? [publicFinding(finding)] : [];
+  });
+  return findings.length ? { ...record, findings } : record;
+}
 
 export const phases = ["orient", "draft", "clarify", "specify", "design", "challenge"] as const;
 export type Phase = typeof phases[number] | "extract";
@@ -44,8 +69,11 @@ function decisionChain(r: Records, current: Item): Item[] {
   }
   return chain;
 }
+function validKey(value: unknown): value is string {
+  return typeof value === "string" && value.length <= 123 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value);
+}
 function decisionKey(r: Records, question: unknown, supplied: unknown, previous?: Item, checkCollision = true): string {
-  if (supplied !== undefined && (typeof supplied !== "string" || supplied.length > 123 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(supplied))) {
+  if (supplied !== undefined && !validKey(supplied)) {
     fail("invalid_key", "Decision keys must be kebab case and at most 123 characters.");
   }
   const locked = previous && decisionChain(r, previous).find(d => d.status === "settled" || d.status === "revisiting")?.decisionKey;
@@ -78,7 +106,28 @@ function allItems(r: Records): Item[] {
 }
 function rank(phase: Phase): number { return phase === "extract" ? -1 : phases.indexOf(phase as typeof phases[number]); }
 
-export function outstanding(subject: Subject): Record<string, unknown> {
+function staleReferences(record: Item, index: FindingIndex) {
+  return findingReferences(record).flatMap(ref => {
+    const current = index.byId(ref.id);
+    if (current?.version === ref.version) return [];
+    return [{ recordId: record.id, findingId: ref.id, storedVersion: ref.version,
+      currentVersion: current?.version ?? "removed", ...(current ? { summary: current.summary } : {}) }];
+  });
+}
+function staleRecords(r: Records): Item[] {
+  return [...r.questions.filter(q => q.status === "open"), ...r.decisions.filter(d => !d.supersededBy)];
+}
+function reworkIds(r: Records, index: FindingIndex): string[] {
+  const stale = new Set(staleRecords(r).filter(x => staleReferences(x, index).length).map(x => x.id));
+  return allItems(r).filter(x => !x.supersededBy && (x.needsRework || stale.has(x.id))).map(x => x.id);
+}
+function requireReworkResolved(ids: string[]): void {
+  if (!ids.length) return;
+  const more = ids.length > 5 ? ` and ${ids.length - 5} more in outstanding.rework` : "";
+  fail("rework_required", `Affected records need rework: ${ids.slice(0, 5).join(", ")}${more}.`);
+}
+
+export function outstanding(subject: Subject, index: FindingIndex): Record<string, unknown> {
   const r = recordsFor(subject);
   return {
     draft: fields.filter(f => !r.draft[f] || (!text(r.draft[f].text) && r.draft[f].gap !== true)),
@@ -87,25 +136,29 @@ export function outstanding(subject: Subject): Record<string, unknown> {
     concerns: r.concerns.filter(c => c.disposition === "open"),
     requirements: r.requirements.length === 0 ? ["requirement_required"] : r.requirements.filter(x => x.critical === true && !text(x.check)).map(x => x.id),
     design: !r.design,
-    rework: allItems(r).filter(x => x.needsRework).map(x => x.id),
+    rework: reworkIds(r, index),
   };
 }
-export function view(subject: Subject): Subject & { outstanding: Record<string, unknown>; settledDecisions: Item[] } {
+export function view(subject: Subject, index: FindingIndex): Subject & { outstanding: Record<string, unknown>; settledDecisions: Item[]; staleFindings: ReturnType<typeof staleReferences> } {
   const r = recordsFor(subject);
-  return { ...subject, records: r, outstanding: outstanding(subject), settledDecisions: r.decisions.filter(d => d.status === "settled" && !d.supersededBy) };
+  const shown = { ...r,
+    questions: r.questions.map(q => q.status === "open" ? withFindings(q, index) : q),
+    decisions: r.decisions.map(d => !d.supersededBy && (d.status === "pending" || d.status === "revisiting") ? withFindings(d, index) : d),
+  };
+  return { ...subject, records: shown, outstanding: outstanding(subject, index), staleFindings: staleRecords(r).flatMap(x => staleReferences(x, index)), settledDecisions: shown.decisions.filter(d => d.status === "settled" && !d.supersededBy) };
 }
 
-export function assertConfirmable(subject: Subject): void {
+export function assertConfirmable(subject: Subject, index: FindingIndex): void {
   const r = recordsFor(subject);
   if (subject.phase !== "challenge") fail("confirmation_phase", "Final confirmation is only allowed in challenge and confirm.");
-  if (allItems(r).some(x => x.needsRework)) fail("rework_required", "Affected records need rework.");
+  requireReworkResolved(reworkIds(r, index));
   if (r.questions.some(q => q.status === "open") || r.decisions.some(d => !d.supersededBy && d.material !== false && (d.status === "pending" || d.status === "revisiting"))) fail("decision_open", "Resolve unanswered questions and open material decisions.");
   if (r.requirements.some(x => x.critical === true && !text(x.check))) fail("check_required", "A critical requirement needs a check.");
   if (r.unknowns.some(x => !text(x.impact))) fail("impact_required", "Name the impact of each unknown.");
   if (r.concerns.some(c => c.disposition === "open" || !text(c.reason))) fail("concern_undisposed", "Every concern needs a disposition and reason.");
 }
 
-export function operate(subject: Subject, action: string, a: Record<string, any>): Subject {
+export function operate(subject: Subject, action: string, a: Record<string, any>, index: FindingIndex): Subject {
   const r = recordsFor(subject);
   subject.records = r;
   const phase = subject.phase as Phase;
@@ -120,7 +173,7 @@ export function operate(subject: Subject, action: string, a: Record<string, any>
       if (phase !== "extract") fail("wrong_phase", "Candidates can only be submitted during extraction.");
       if (!text(a.quotedWording)) fail("wording_required", "Quoted wording is required.");
       if (a.decisionKey !== undefined) decisionKey(r, a.question, a.decisionKey, undefined, false);
-      r.decisions.push(item("clarify", { question: a.question, choice: a.choice, rationale: a.rationale, quotedWording: a.quotedWording, decisionKey: a.decisionKey, status: "pending", material: a.material ?? true }));
+      r.decisions.push(item("clarify", { question: a.question, choice: a.choice, rationale: a.rationale, quotedWording: a.quotedWording, decisionKey: a.decisionKey, status: "pending", material: a.material ?? true, ...(a.decisionKind ? { findingRefs: index.forKind(a.decisionKind).map(({ id, version }) => ({ id, version })) } : {}) }));
       break;
     }
     case "agree": {
@@ -140,32 +193,42 @@ export function operate(subject: Subject, action: string, a: Record<string, any>
       const key = decisionKey(r, d.question, a.decisionKey ?? d.decisionKey, d);
       for (const previous of decisionChain(r, d)) previous.decisionKey = key;
       if (a.choice !== undefined || a.rationale !== undefined) {
-        const replacement = item("clarify", { question: d.question, choice: a.choice ?? d.choice, rationale: a.rationale ?? d.rationale, quotedWording: wording, decisionKey: key, status: "settled", material: d.material, replaces: d.id });
+        const replacement = item("clarify", { question: d.question, choice: a.choice ?? d.choice, rationale: a.rationale ?? d.rationale, quotedWording: wording, decisionKey: key, status: "settled", material: d.material, replaces: d.id, ...(d.findingRefs ? { findingRefs: refresh(index, d) } : {}) });
         d.supersededBy = replacement.id;
         d.status = "pending";
         r.decisions.push(replacement);
         for (const q of r.questions) if (q.decisionId === d.id) q.decisionId = replacement.id;
-      } else { d.status = "settled"; d.quotedWording = wording; d.needsRework = false; }
+      } else { d.status = "settled"; d.quotedWording = wording; d.needsRework = false; if (d.findingRefs) d.findingRefs = refresh(index, d); }
       break;
     }
     case "question": {
       requirePhase(subject, r, "clarify");
       if (!text(a.text)) fail("invalid_record", "Question text is required.");
+      if (a.decisionKind !== undefined && (a.answer !== undefined || a.settle !== undefined)) fail("findings_first", "Review findings before answering or settling.");
       if (a.revisitDecision !== undefined && !text(a.answer)) fail("answer_missing", "A revision needs the answer in the same call.");
       if (a.answer === undefined && r.decisions.some(d => d.question === a.text && d.status === "settled" && !d.supersededBy)) fail("decision_conflict", "The question already has an agreed decision.");
       const dependencies = a.dependsOn ?? [];
       if (dependencies.some((id: string) => !r.questions.some(q => q.id === id) && !r.decisions.some(d => d.id === id))) fail("unknown_dependency", "A dependency does not exist.");
-      const q = item("clarify", { text: a.text, dependsOn: dependencies, status: "open" });
+      const q = item("clarify", { text: a.text, dependsOn: dependencies, status: "open", ...(a.decisionKind ? { findingRefs: index.forKind(a.decisionKind).map(({ id, version }) => ({ id, version })) } : {}) });
       r.questions.push(q);
-      if (a.answer !== undefined) answer(r, q, a);
+      if (a.answer !== undefined) answer(r, q, a, index);
       break;
     }
     case "answer": {
       requirePhase(subject, r, "clarify");
-      answer(r, get(r, "questions", a.id), a);
+      answer(r, get(r, "questions", a.id), a, index);
       break;
     }
     case "concern": {
+      if (a.add === true) {
+        if (a.disposition !== undefined || a.applicability !== undefined || a.reinstate === true) fail("invalid_record", "A new concern cannot be dispositioned or reinstated in the same call.");
+        if (!validKey(a.id)) fail("invalid_key", "Concern IDs must be kebab case and at most 123 characters.");
+        if (catalogue.includes(a.id) || r.concerns.some(c => c.id === a.id)) fail("concern_exists", "The concern ID is already in use.");
+        if (!text(a.reason)) fail("reason_required", "A reason is required.");
+        r.concerns.push({ id: a.id, phase, needsRework: false, applicability: "proposed-applicable", disposition: "open", reason: "", raisedReason: a.reason, ...(a.link !== undefined ? { link: a.link } : {}) });
+        break;
+      }
+      if (a.link !== undefined) fail("invalid_record", "A link is only accepted when adding a concern.");
       const c = get(r, "concerns", a.id);
       if (a.reinstate) { c.disposition = "open"; c.reason = ""; c.needsRework = false; break; }
       if (!["decided", "declined", "not-applicable"].includes(a.disposition)) fail("disposition_required", "A concern disposition is required.");
@@ -196,10 +259,12 @@ export function operate(subject: Subject, action: string, a: Record<string, any>
       if (!text(a.text)) fail("invalid_record", "Reworked text is required.");
       if (!["questions", "decisions", "concerns"].includes(a.collection)) fail("invalid_record", "This record must be reworked with its own operation.");
       const x = get(r, a.collection, a.id);
-      if (!x.needsRework || x.status === "revisiting") fail("invalid_record", "The record is not eligible for this rework.");
+      const stale = staleRecords(r).includes(x) && staleReferences(x, index).length > 0;
+      if (x.supersededBy || (!x.needsRework && !stale) || x.status === "revisiting") fail("invalid_record", "The record is not eligible for this rework.");
       const field = "reworkContext";
       if (x[field] === a.text) fail("invalid_record", "Rework must change the record.");
       x[field] = a.text;
+      if (x.findingRefs) x.findingRefs = refresh(index, x);
       x.needsRework = false;
       break;
     }
@@ -212,8 +277,8 @@ export function operate(subject: Subject, action: string, a: Record<string, any>
     case "advance": {
       const idx = rank(phase);
       if (idx < 0 || idx >= phases.length - 1 || a.destination !== phases[idx + 1]) fail("invalid_transition", "Advance must move exactly one phase.");
-      const o = outstanding(subject);
-      if ((o.rework as string[]).length) fail("rework_required", "Affected records need rework.");
+      const o = outstanding(subject, index);
+      requireReworkResolved(o.rework as string[]);
       if (phase === "draft" && (o.draft as string[]).length) fail("draft_incomplete", "Complete or mark each draft field as a gap.");
       if (phase === "clarify" && ((o.questions as Item[]).length || (o.decisions as Item[]).length)) fail("clarify_incomplete", "Resolve open questions and decisions.");
       if (phase === "specify" && (o.requirements as string[]).length) fail("specify_incomplete", "A requirement and checks for critical requirements are required.");
@@ -239,7 +304,7 @@ export function operate(subject: Subject, action: string, a: Record<string, any>
   return subject;
 }
 
-function answer(r: Records, q: Item, a: Record<string, any>): void {
+function answer(r: Records, q: Item, a: Record<string, any>, index: FindingIndex): void {
   if (!text(a.answer)) fail("answer_missing", "Answer text is required.");
   const old = q.decisionId ? get(r, "decisions", q.decisionId) :
     r.decisions.find(d => d.question === q.text && !d.supersededBy && (d.status === "settled" || d.status === "revisiting"));
@@ -247,7 +312,7 @@ function answer(r: Records, q: Item, a: Record<string, any>): void {
   if (old?.status === "revisiting" && a.revisitDecision !== old.id) fail("decision_conflict", "Name the revisited decision.");
   if (a.settle && !text(a.quotedWording)) fail("wording_required", "Quoted wording is required to settle a decision.");
   const key = decisionKey(r, q.text, a.decisionKey, old, a.settle === true);
-  const d = item("clarify", { question: q.text, choice: a.answer, rationale: a.rationale ?? "", quotedWording: a.quotedWording ?? "", decisionKey: key, status: a.settle ? "settled" : "pending", material: a.material ?? true, ...(old ? { replaces: old.id } : {}) });
+  const d = item("clarify", { question: q.text, choice: a.answer, rationale: a.rationale ?? "", quotedWording: a.quotedWording ?? "", decisionKey: key, status: a.settle ? "settled" : "pending", material: a.material ?? true, ...(old ? { replaces: old.id } : {}), ...(q.findingRefs || old?.findingRefs ? { findingRefs: refresh(index, q, old) } : {}) });
   if (old) {
     for (const previous of decisionChain(r, old)) previous.decisionKey = key;
     if (old.status === "revisiting") old.status = "settled";

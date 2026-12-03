@@ -3,7 +3,8 @@ import { z } from "zod";
 import { Refusal } from "./errors.js";
 import { defaultStateRoot, repositoryIdentity } from "./repository.js";
 import { Store } from "./store.js";
-import { assertConfirmable, operate, view } from "./engine.js";
+import { assertConfirmable, defaultFindingIndex, operate, view, type FindingIndex } from "./engine.js";
+import { decisionKinds } from "./findings.js";
 import { confirm, propose, worktree, write, type Proposal } from "./outputs.js";
 
 function advertise(operations: z.ZodDiscriminatedUnion<z.ZodObject[]>) {
@@ -34,8 +35,9 @@ function validate<T extends z.ZodType>(schema: T, value: unknown): z.output<T> {
   throw new Refusal("invalid_input", `Invalid ${op} field ${field}: ${issue.message}`);
 }
 
-export function createServer(options: { stateRoot?: string; now?: () => Date; beforeOutputCommit?: (file: string) => void } = {}): McpServer {
+export function createServer(options: { stateRoot?: string; now?: () => Date; beforeOutputCommit?: (file: string) => void; findingIndex?: FindingIndex } = {}): McpServer {
   const server = new McpServer({ name: "charcoal", version: "0.1.0" });
+  const index = options.findingIndex ?? defaultFindingIndex;
   const store = new Store(options.stateRoot ?? defaultStateRoot(), options.now);
   const identity = (target: string) => repositoryIdentity(target, store.root);
   const result = async (operation: () => unknown | Promise<unknown>) => {
@@ -72,13 +74,14 @@ export function createServer(options: { stateRoot?: string; now?: () => Date; be
     const id = identity(args.target);
     switch (args.op) {
       case "list": return { subjects: store.list(id).map(({ key, name, phase, updatedAt }) => ({ key, name, phase, updatedAt })) };
-      case "resume": return view(store.resume(id, args.key));
-      case "check_confirmation": { const subject = store.resume(id, args.key); assertConfirmable(subject); return view(subject); }
+      case "resume": return view(store.resume(id, args.key), index);
+      case "check_confirmation": { const subject = store.resume(id, args.key); assertConfirmable(subject, index); return view(subject, index); }
       case "cleanup": return { orphans: store.cleanup(false) };
     }
   }));
   const base = { target, key, expectedVersion };
   const str = z.string();
+  const decisionKind = z.enum(decisionKinds).optional();
   const answerFields = { answer: str.optional(), rationale: str.optional(), quotedWording: str.optional(), settle: z.boolean().optional(), material: z.boolean().optional(), revisitDecision: str.optional(), decisionKey: str.optional() };
   const recordSchema = z.discriminatedUnion("op", [
       z.strictObject({ op: z.literal("create"), target, name: str, command: z.enum(["coal", "sear"]) }),
@@ -86,11 +89,11 @@ export function createServer(options: { stateRoot?: string; now?: () => Date; be
       z.strictObject({ op: z.literal("abandon"), ...base }),
       z.strictObject({ op: z.literal("cleanup"), target, confirm: z.literal(true) }),
       z.strictObject({ op: z.literal("draft"), ...base, field: str, text: str.optional(), gap: z.boolean().optional() }),
-      z.strictObject({ op: z.literal("candidate"), ...base, question: str, choice: str, rationale: str, quotedWording: str.optional(), material: z.boolean().optional(), decisionKey: str.optional() }),
+      z.strictObject({ op: z.literal("candidate"), ...base, question: str, choice: str, rationale: str, quotedWording: str.optional(), material: z.boolean().optional(), decisionKey: str.optional(), decisionKind }),
       z.strictObject({ op: z.literal("agree"), ...base, id: str, choice: str.optional(), rationale: str.optional(), quotedWording: str.optional(), decisionKey: str.optional() }),
-      z.strictObject({ op: z.literal("question"), ...base, text: str, dependsOn: z.array(str).optional(), ...answerFields }),
+      z.strictObject({ op: z.literal("question"), ...base, text: str, dependsOn: z.array(str).optional(), decisionKind, ...answerFields }),
       z.strictObject({ op: z.literal("answer"), ...base, id: str, ...answerFields }),
-      z.strictObject({ op: z.literal("concern"), ...base, id: str, applicability: str.optional(), disposition: str.optional(), reason: str.optional(), reinstate: z.boolean().optional() }),
+      z.strictObject({ op: z.literal("concern"), ...base, id: str, add: z.boolean().optional(), link: str.optional(), applicability: str.optional(), disposition: str.optional(), reason: str.optional(), reinstate: z.boolean().optional() }),
       z.strictObject({ op: z.literal("requirement"), ...base, id: str.optional(), text: str, critical: z.boolean().optional(), check: str.optional() }),
       z.strictObject({ op: z.literal("unknown"), ...base, id: str.optional(), text: str, impact: str.optional() }),
       z.strictObject({ op: z.literal("design"), ...base, boundaries: str, ownership: str, constraints: str, rationale: str, qualityScenarios: str }),
@@ -100,7 +103,7 @@ export function createServer(options: { stateRoot?: string; now?: () => Date; be
       z.strictObject({ op: z.literal("revisit"), ...base, destination: str, decisionIds: z.array(str) }),
     ]);
   server.registerTool("record", {
-    description: "Change subject state. Every operation requires target, the repository directory; all but create and cleanup also take the subject key and expectedVersion, the version returned by the last read or mutation. Abandon and cleanup with confirm true delete state. Other operations: create, rename, draft, candidate, agree, question, answer, concern, requirement, unknown, design, rework, enter_clarify, advance, revisit.",
+    description: "Change subject state. Every operation requires target, the repository directory; all but create and cleanup also take the subject key and expectedVersion, the version returned by the last read or mutation. Abandon and cleanup with confirm true delete state. Concern accepts add and link to raise a subject concern. Question and candidate accept decisionKind to retrieve findings. Other operations: create, rename, draft, candidate, agree, question, answer, concern, requirement, unknown, design, rework, enter_clarify, advance, revisit.",
     annotations: { destructiveHint: true, openWorldHint: false },
     inputSchema: advertise(recordSchema),
   }, input => result(async () => {
@@ -114,8 +117,8 @@ export function createServer(options: { stateRoot?: string; now?: () => Date; be
       editable(s); return { ...s, name: args.name };
     });
     return view((await store.mutate(id, args.key, args.expectedVersion, subject => {
-      editable(subject); return operate(subject, args.op, args);
-    }))!);
+      editable(subject); return operate(subject, args.op, args, index);
+    }))!, index);
   }));
   const outputSchema = z.discriminatedUnion("op", [
     z.object({ op: z.literal("propose"), ...base, locations: z.object({ requirements: str.optional(), design: str.optional(), decisions: str.optional() }).strict().optional() }).strict(),
@@ -133,14 +136,14 @@ export function createServer(options: { stateRoot?: string; now?: () => Date; be
       let shown: unknown[] = [];
       const subject = await store.mutate(id, args.key, args.expectedVersion, s => {
         editable(s);
-        const proposal = propose(s, id, root, args.locations ?? {});
+        const proposal = propose(s, id, root, args.locations ?? {}, index);
         shown = proposal.files; s.records.proposal = proposal.proposal; return s;
       });
       const proposal = subject!.records.proposal as Proposal;
       return { version: subject!.version, bindingDigest: proposal.bindingDigest, files: shown };
     }
     if (args.op === "confirm") return store.mutate(id, args.key, args.expectedVersion, s => {
-      assertConfirmable(s);
+      assertConfirmable(s, index);
       if (!args.userConfirmed) throw new Refusal("confirmation_required", "Explicit user confirmation is required.");
       confirm(s, id, root, args.bindingDigest); return s;
     });

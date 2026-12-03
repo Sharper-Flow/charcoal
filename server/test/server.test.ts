@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { repositoryIdentity, stateRoot } from "../src/repository.js";
 import { createServer } from "../src/server.js";
 import { Store } from "../src/store.js";
+import { findings, type Finding } from "../src/findings.js";
 
 let tmp: string;
 let repo: string;
@@ -48,6 +49,77 @@ afterEach(async () => {
   await server.close();
   fs.rmSync(tmp, { recursive: true, force: true });
 });
+
+async function challengeWithFinding() {
+  await client.close(); await server.close();
+  let entries: Finding[] = [...findings];
+  server = createServer({ stateRoot: root, findingIndex: {
+    forKind: kind => entries.filter(f => f.decisionKind === kind),
+    byId: id => entries.find(f => f.id === id),
+  } });
+  client = new Client({ name: "test", version: "1" });
+  const [a, b] = InMemoryTransport.createLinkedPair(); await server.connect(a); await client.connect(b);
+  let version = (await call("record", { op: "create", target: repo, name: "Subject", command: "sear" })).result.version;
+  const record = async (op: string, args: Record<string, unknown> = {}) => {
+    const response = await call("record", { target: repo, key: "subject", expectedVersion: version, op, ...args });
+    expect(response.refused).toBe(false);
+    version = response.result.version;
+    return response.result;
+  };
+  await record("draft", { field: "problem", text: "Problem" });
+  await record("enter_clarify");
+  const q = (await record("question", { text: "Interface?", decisionKind: "agent-interface" })).records.questions[0];
+  const d = (await record("answer", { id: q.id, answer: "A", quotedWording: "A", settle: true })).settledDecisions[0];
+  for (const id of ["logging", "error-handling", "security", "observability", "testing", "data-migration", "context-security", "agent-context-cost"])
+    await record("concern", { id, applicability: "applicable", disposition: "decided", reason: "Handled" });
+  await record("advance", { destination: "specify" });
+  await record("requirement", { text: "Works" });
+  await record("advance", { destination: "design" });
+  await record("design", { boundaries: "a", ownership: "b", constraints: "c", rationale: "d", qualityScenarios: "e" });
+  await record("advance", { destination: "challenge" });
+  return {
+    d, bump: () => { entries = entries.map(f => ({ ...f, version: f.version + 1 })); },
+    output: async (op: string, args: Record<string, unknown> = {}) => {
+      const response = await call("output", { target: repo, key: "subject", expectedVersion: version, op, ...args });
+      if (!response.refused && response.result?.version) version = response.result.version;
+      return response;
+    },
+  };
+}
+
+it("refuses confirmation of stale findings while allowing proposal and cleanup", async () => {
+  const { d, bump, output } = await challengeWithFinding();
+  bump();
+  const proposal = await output("propose");
+  expect(proposal.refused).toBe(false);
+  const checked = await call("subject", { op: "check_confirmation", target: repo, key: "subject" });
+  expect(checked.reason).toBe("rework_required");
+  expect(checked.message).toContain(d.id);
+  const confirmed = await output("confirm", { bindingDigest: proposal.result.bindingDigest, userConfirmed: true });
+  expect(confirmed.reason).toBe("rework_required");
+  expect(confirmed.message).toContain(d.id);
+  expect((await call("subject", { op: "cleanup", target: repo })).refused).toBe(false);
+  expect((await call("record", { op: "cleanup", target: repo, confirm: true })).refused).toBe(false);
+}, 15_000);
+
+it("refuses output confirmation when a finding becomes stale", async () => {
+  const { d, bump, output } = await challengeWithFinding();
+  const proposal = await output("propose");
+  bump();
+  const confirmed = await output("confirm", { bindingDigest: proposal.result.bindingDigest, userConfirmed: true });
+  expect(confirmed.reason).toBe("rework_required");
+  expect(confirmed.message).toContain(d.id);
+}, 15_000);
+
+it("writes confirmed outputs and allows cleanup after a finding changes", async () => {
+  const { bump, output } = await challengeWithFinding();
+  const proposal = await output("propose");
+  expect(proposal.refused).toBe(false);
+  expect((await output("confirm", { bindingDigest: proposal.result.bindingDigest, userConfirmed: true })).refused).toBe(false);
+  bump();
+  expect((await call("subject", { op: "cleanup", target: repo })).refused).toBe(false);
+  expect((await output("write")).refused).toBe(false);
+}, 15_000);
 
 describe("state roots", () => {
   it("selects platform-specific paths and rejects missing Windows data", () => {
@@ -163,9 +235,9 @@ describe("subject tools", () => {
         op: "string", target: "string", key: "string", expectedVersion: "string",
         name: "string", command: "string", confirm: "boolean", field: "string", text: "string",
         gap: "boolean", question: "string", choice: "string", rationale: "string", quotedWording: "string",
-        material: "boolean", decisionKey: "string", id: "string", dependsOn: "array", answer: "string",
+        material: "boolean", decisionKey: "string", decisionKind: "string", id: "string", dependsOn: "array", answer: "string",
         settle: "boolean", revisitDecision: "string", applicability: "string", disposition: "string",
-        reason: "string", reinstate: "boolean", critical: "boolean", check: "string", impact: "string",
+        reason: "string", reinstate: "boolean", add: "boolean", link: "string", critical: "boolean", check: "string", impact: "string",
         boundaries: "string", ownership: "string", constraints: "string", qualityScenarios: "string",
         collection: "string", destination: "string", decisionIds: "array",
       },
@@ -191,6 +263,8 @@ describe("subject tools", () => {
       for (const [field, type] of Object.entries(fields[tool.name])) expect(schema.properties?.[field].type, `${tool.name}.${field}`).toBe(type);
     }
     const properties = (name: string) => (tools.find(t => t.name === name)?.inputSchema as { properties: Record<string, any> }).properties;
+    expect(properties("record").decisionKind.enum).toEqual(["agent-interface"]);
+    expect(tools.find(t => t.name === "record")?.description).toContain("Question and candidate accept decisionKind");
     for (const field of ["dependsOn", "decisionIds"]) expect(properties("record")[field].items, `record.${field}`).toEqual({ type: "string" });
     expect(properties("output").locations).toMatchObject({ additionalProperties: false, properties: { requirements: { type: "string" }, design: { type: "string" }, decisions: { type: "string" } } });
   });
@@ -228,6 +302,11 @@ describe("subject tools", () => {
       { tool: "subject", args: { op: "resume", target: repo, key: "one", expectedVersion: "v" }, op: "resume", field: "expectedVersion" },
       { tool: "record", args: { op: "rename", target: repo, key: "one", name: "Two" }, op: "rename", field: "expectedVersion" },
       { tool: "record", args: { op: "question", target: repo, key: "one", expectedVersion: "v", text: "Why?", settle: "True" }, op: "question", field: "settle" },
+      { tool: "record", args: { op: "concern", target: repo, key: "one", expectedVersion: "v", id: "risk", add: "true" }, op: "concern", field: "add" },
+      { tool: "record", args: { op: "concern", target: repo, key: "one", expectedVersion: "v", id: "risk", link: 4 }, op: "concern", field: "link" },
+      { tool: "record", args: { op: "draft", target: repo, key: "one", expectedVersion: "v", field: "problem", add: true }, op: "draft", field: "add" },
+      { tool: "record", args: { op: "draft", target: repo, key: "one", expectedVersion: "v", field: "problem", link: "x" }, op: "draft", field: "link" },
+      { tool: "record", args: { op: "draft", target: repo, key: "one", expectedVersion: "v", field: "problem", decisionKind: "agent-interface" }, op: "draft", field: "decisionKind" },
       { tool: "record", args: { op: "candidate", target: repo, key: "one", expectedVersion: "v", question: "Why?", choice: "Yes", rationale: "Needed", material: "True" }, op: "candidate", field: "material" },
       { tool: "output", args: { op: "confirm", target: repo, key: "one", expectedVersion: "v", bindingDigest: "x", userConfirmed: "True" }, op: "confirm", field: "userConfirmed" },
     ];

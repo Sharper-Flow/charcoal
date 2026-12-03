@@ -5,7 +5,7 @@ import { expect, it } from "vitest";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
 const skills = ["coal", "sear"] as const;
-const shared = ["Clarify", "Specify and design", "Concerns and challenge", "Confirm and write"];
+const shared = ["Clarify", "Agent-interface decisions", "Specify and design", "Concerns and challenge", "Confirm and write"];
 // Windows checkouts may convert line endings; compare text, not line terminators.
 const read = (name: string) => fs.readFileSync(path.join(root, "skills", name, "SKILL.md"), "utf8").replace(/\r\n/g, "\n");
 

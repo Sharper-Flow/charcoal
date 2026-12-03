@@ -7,6 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import { beforeEach, afterEach, expect, it } from "vitest";
 import { createServer } from "../src/server.js";
+import { findings, type Finding } from "../src/findings.js";
 
 let tmp: string, repo: string, version: string, repoBefore: string[];
 const snapshot = (dir: string): string[] => fs.readdirSync(dir, { recursive: true, withFileTypes: true })
@@ -18,6 +19,7 @@ const storedSubject = (key = "subject"): string => {
   return path.join(tmp, "state", "repos", repos[0], "subjects", `subject-${key}.json`);
 };
 let client: Client, server: ReturnType<typeof createServer>;
+let indexEntries: Finding[];
 const call = async (name: string, args: Record<string, unknown> = {}) => {
   const defaults = name === "subject" ? { key: "subject" }
     : name === "record" && args.op === "create" ? {}
@@ -33,12 +35,185 @@ const draft = async () => {
 const toClarify = async () => { await call("record", { op: "advance", destination: "draft" }); await draft(); await call("record", { op: "advance", destination: "clarify" }); };
 const toSpecify = async () => { await toClarify(); await call("record", { op: "advance", destination: "specify" }); };
 
+it("accepts rework on a stale-only decision and drops removed findings", async () => {
+  await toClarify();
+  const q = (await call("record", { op: "question", text: "Interface?", decisionKind: "agent-interface" })).result.records.questions[0];
+  const d = (await call("record", { op: "answer", id: q.id, answer: "A", settle: true, quotedWording: "A" })).result.settledDecisions[0];
+  indexEntries = indexEntries.slice(0, 1).map(f => ({ ...f, version: 2 }));
+  const kept = await call("record", { op: "rework", collection: "decisions", id: d.id, text: "Keep" });
+  expect(kept.refused).toBe(false);
+  expect(kept.result.settledDecisions[0].findingRefs).toEqual([{ id: q.findingRefs[0].id, version: 2 }]);
+  expect((await call("record", { op: "advance", destination: "specify" })).result.phase).toBe("specify");
+});
+
+it("reports and reworks a stale open question, including removed findings", async () => {
+  await toClarify();
+  const q = (await call("record", { op: "question", text: "Interface?", decisionKind: "agent-interface" })).result.records.questions[0];
+  const first = indexEntries[0];
+  indexEntries = [{ ...first, version: 2, summary: "Updated summary" }];
+  const resumed = (await call("subject", { op: "resume" })).result;
+  expect(resumed.outstanding.rework).toEqual([q.id]);
+  expect(resumed.staleFindings).toContainEqual({ recordId: q.id, findingId: first.id, storedVersion: 1, currentVersion: 2, summary: "Updated summary" });
+  expect(resumed.staleFindings).toContainEqual({ recordId: q.id, findingId: q.findingRefs[1].id, storedVersion: 1, currentVersion: "removed" });
+  const refusal = await call("record", { op: "advance", destination: "specify" });
+  expect(refusal.reason).toBe("rework_required");
+  expect(refusal.message).toContain(q.id);
+  const kept = (await call("record", { op: "rework", collection: "questions", id: q.id, text: "Still appropriate" })).result;
+  expect(kept.records.questions[0]).toMatchObject({ findingRefs: [{ id: first.id, version: 2 }], reworkContext: "Still appropriate", needsRework: false });
+  expect(kept.staleFindings).toEqual([]);
+  expect(kept.outstanding.rework).toEqual([]);
+  expect((await call("record", { op: "rework", collection: "questions", id: q.id, text: "Again" })).reason).toBe("invalid_record");
+  indexEntries = indexEntries.map(f => ({ ...f, version: 3 }));
+  expect((await call("record", { op: "rework", collection: "questions", id: q.id, text: "Still appropriate" })).reason).toBe("invalid_record");
+});
+
+it("blocks advance on a stale settled decision and accepts stale-only rework", async () => {
+  await toClarify();
+  const q = (await call("record", { op: "question", text: "Interface?", decisionKind: "agent-interface" })).result.records.questions[0];
+  const d = (await call("record", { op: "answer", id: q.id, answer: "A", settle: true, quotedWording: "A" })).result.settledDecisions[0];
+  indexEntries = indexEntries.map(f => ({ ...f, version: 2 }));
+  const resumed = (await call("subject", { op: "resume" })).result;
+  expect(resumed.outstanding.rework).toEqual([d.id]);
+  const refusal = await call("record", { op: "advance", destination: "specify" });
+  expect(refusal.reason).toBe("rework_required");
+  expect(refusal.message).toContain(d.id);
+  expect((await call("record", { op: "rework", collection: "questions", id: q.id, text: "Keep" })).reason).toBe("invalid_record");
+  const kept = (await call("record", { op: "rework", collection: "decisions", id: d.id, text: "Keep after review" })).result;
+  expect(kept.settledDecisions[0]).toMatchObject({ reworkContext: "Keep after review", needsRework: false, findingRefs: q.findingRefs.map((ref: any) => ({ ...ref, version: 2 })) });
+  expect(kept.staleFindings).toEqual([]);
+  expect((await call("record", { op: "advance", destination: "specify" })).result.phase).toBe("specify");
+});
+
+it("ignores stale superseded decisions after correction", async () => {
+  await toClarify();
+  const q = (await call("record", { op: "question", text: "Interface?", decisionKind: "agent-interface" })).result.records.questions[0];
+  await call("record", { op: "answer", id: q.id, answer: "A", quotedWording: "A" });
+  indexEntries = indexEntries.map(f => ({ ...f, version: 2 }));
+  const corrected = (await call("record", { op: "agree", id: q.id, choice: "B", quotedWording: "B" })).result;
+  expect(corrected.records.decisions[0].findingRefs[0].version).toBe(1);
+  expect(corrected.staleFindings).toEqual([]);
+  expect(corrected.outstanding.rework).toEqual([]);
+  expect((await call("record", { op: "advance", destination: "specify" })).result.phase).toBe("specify");
+});
+
+it("refreshes finding references on plain agree", async () => {
+  await toClarify();
+  const q = (await call("record", { op: "question", text: "Interface?", decisionKind: "agent-interface" })).result.records.questions[0];
+  await call("record", { op: "answer", id: q.id, answer: "A", quotedWording: "A" });
+  indexEntries = indexEntries.slice(0, 1).map(f => ({ ...f, version: 2 }));
+  const agreed = (await call("record", { op: "agree", id: q.id })).result;
+  expect(agreed.settledDecisions[0].findingRefs).toEqual([{ id: q.findingRefs[0].id, version: 2 }]);
+  expect(agreed.staleFindings).toEqual([]);
+  expect(agreed.outstanding.rework).toEqual([]);
+});
+
+it("delivers findings before a tagged question can settle", async () => {
+  await toClarify();
+  const before = (await call("subject", { op: "resume" })).result;
+  for (const extra of [{ answer: "A" }, { settle: true }]) {
+    expect((await call("record", { op: "question", text: "Interface?", decisionKind: "agent-interface", ...extra })).reason).toBe("findings_first");
+    expect((await call("subject", { op: "resume" })).result).toEqual(before);
+  }
+  expect((await call("record", { op: "question", text: "Interface?", decisionKind: "unknown" })).reason).toBe("invalid_input");
+  const tagged = (await call("record", { op: "question", text: "Interface?", decisionKind: "agent-interface" })).result;
+  const q = tagged.records.questions[0];
+  expect(q.findingRefs).toHaveLength(3);
+  expect(q.findings).toHaveLength(3);
+  expect(tagged.outstanding.questions[0]).toEqual({ ...q, findings: undefined });
+  expect(q.findings[0]).toMatchObject({ id: "minimal-task-shaped-surface", version: 1, summary: expect.any(String), limits: expect.any(String), source: expect.any(String), anchor: expect.any(String) });
+  const pending = (await call("record", { op: "answer", id: q.id, answer: "A", quotedWording: "A" })).result;
+  expect(pending.records.decisions[0].findingRefs).toEqual(q.findingRefs);
+  expect(pending.records.decisions[0].findings).toHaveLength(3);
+  const settled = (await call("record", { op: "agree", id: q.id, choice: "B", quotedWording: "B" })).result;
+  expect(settled.settledDecisions[0].findingRefs).toEqual(q.findingRefs);
+  expect(settled.settledDecisions[0].findings).toBeUndefined();
+  expect(settled.records.decisions[0].findings).toBeUndefined();
+  const plain = (await call("record", { op: "question", text: "Unrelated?" })).result.records.questions.at(-1);
+  expect(plain.findingRefs).toBeUndefined();
+  expect(plain.findings).toBeUndefined();
+});
+
+it("retains extracted candidate references through clarify and correction", async () => {
+  await call("record", { op: "create", name: "Extracted", command: "sear" });
+  const key = "extracted";
+  const args = { key, question: "Interface?", choice: "A", rationale: "R", quotedWording: "A" };
+  expect((await call("record", { op: "candidate", ...args, decisionKind: "unknown" })).reason).toBe("invalid_input");
+  const plain = (await call("record", { op: "candidate", ...args, question: "Unrelated?" })).result.records.decisions[0];
+  expect(plain.findingRefs).toBeUndefined();
+  expect(plain.findings).toBeUndefined();
+  const tagged = (await call("record", { op: "candidate", ...args, decisionKind: "agent-interface" })).result.records.decisions[1];
+  expect(tagged.findings).toHaveLength(3);
+  expect(tagged.findingRefs).toHaveLength(3);
+  await call("record", { op: "draft", key, field: "problem", text: "Problem" });
+  const entered = (await call("record", { op: "enter_clarify", key })).result;
+  expect(entered.records.decisions[1].findingRefs).toEqual(tagged.findingRefs);
+  indexEntries = indexEntries.slice(0, 1).map(f => ({ ...f, version: 2 }));
+  const corrected = (await call("record", { op: "agree", key, id: tagged.id, choice: "B", quotedWording: "B" })).result;
+  expect(corrected.settledDecisions[0].findingRefs).toEqual([{ id: tagged.findingRefs[0].id, version: 2 }]);
+});
+
+it.each(["specify", "design"])("delivers tagged question findings in %s", async phase => {
+  await toSpecify();
+  if (phase === "design") {
+    await call("record", { op: "requirement", text: "Works" });
+    await call("record", { op: "advance", destination: "design" });
+  }
+  const result = (await call("record", { op: "question", text: "Interface?", decisionKind: "agent-interface" })).result;
+  expect(result.records.questions[0].findings).toHaveLength(3);
+  expect(result.records.questions[0].findingRefs).toHaveLength(3);
+});
+
+it("refreshes references on answer and revisit while showing only active findings", async () => {
+  await toClarify();
+  const q = (await call("record", { op: "question", text: "Interface?", decisionKind: "agent-interface" })).result.records.questions[0];
+  indexEntries = indexEntries.slice(0, 2).map(f => ({ ...f, version: 2 }));
+  const shown = (await call("subject", { op: "resume" })).result;
+  expect(shown.records.questions[0].findings.map((f: any) => f.version)).toEqual([2, 2]);
+  const answered = (await call("record", { op: "answer", id: q.id, answer: "A", settle: true, quotedWording: "A" })).result;
+  expect(answered.settledDecisions[0].findingRefs).toEqual(q.findingRefs.slice(0, 2).map((f: any) => ({ ...f, version: 2 })));
+  expect(answered.records.questions[0].findings).toBeUndefined();
+  await call("record", { op: "advance", destination: "specify" });
+  const revisiting = (await call("record", { op: "revisit", destination: "clarify", decisionIds: [answered.settledDecisions[0].id] })).result;
+  expect(revisiting.records.decisions[0].findings).toHaveLength(2);
+  indexEntries = indexEntries.slice(0, 1).map(f => ({ ...f, version: 3 }));
+  expect((await call("record", { op: "rework", collection: "decisions", id: answered.settledDecisions[0].id, text: "Keep" })).reason).toBe("invalid_record");
+  const revised = (await call("record", { op: "answer", id: q.id, answer: "B", settle: true, quotedWording: "B", revisitDecision: answered.settledDecisions[0].id })).result;
+  expect(revised.settledDecisions[0].findingRefs).toEqual([{ id: q.findingRefs[0].id, version: 3 }]);
+  expect(revised.records.decisions[0].findings).toBeUndefined();
+  expect(revised.staleFindings).toEqual([]);
+  expect(revised.outstanding.rework).toEqual([]);
+});
+
+it("carries references through an untagged revision question and the tagged backstop", async () => {
+  await toClarify();
+  const q = (await call("record", { op: "question", text: "Interface?", decisionKind: "agent-interface" })).result.records.questions[0];
+  const first = (await call("record", { op: "answer", id: q.id, answer: "A", settle: true, quotedWording: "A" })).result.settledDecisions[0];
+  await call("record", { op: "advance", destination: "specify" });
+  await call("record", { op: "revisit", destination: "clarify", decisionIds: [first.id] });
+  indexEntries = indexEntries.slice(1).map(f => ({ ...f, version: 2 }));
+  const revised = (await call("record", { op: "question", text: "Interface?", answer: "B", settle: true, quotedWording: "B", revisitDecision: first.id })).result.settledDecisions[0];
+  expect(revised.findingRefs).toEqual(q.findingRefs.slice(1).map((f: any) => ({ ...f, version: 2 })));
+
+  await call("record", { op: "advance", destination: "specify" });
+  await call("record", { op: "revisit", destination: "clarify", decisionIds: [revised.id] });
+  const asked = (await call("record", { op: "question", text: "Interface?", decisionKind: "agent-interface" })).result.records.questions.at(-1);
+  expect(asked.findings.map((f: any) => f.id)).toEqual(indexEntries.map(f => f.id));
+  const backstop = (await call("record", { op: "answer", id: asked.id, answer: "C", settle: true, quotedWording: "C", revisitDecision: revised.id })).result;
+  expect(backstop.settledDecisions.map((d: any) => d.choice)).toEqual(["C"]);
+  expect(backstop.settledDecisions[0].findingRefs).toEqual(revised.findingRefs);
+  expect(backstop.records.questions.at(-1).findings).toBeUndefined();
+});
+
 beforeEach(async () => {
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), "charcoal-engine-"));
   repo = path.join(tmp, "repo"); fs.mkdirSync(repo);
   execFileSync("git", ["init", "-q", repo]);
   repoBefore = snapshot(repo);
-  server = createServer({ stateRoot: path.join(tmp, "state") });
+  indexEntries = [...findings];
+  server = createServer({ stateRoot: path.join(tmp, "state"), findingIndex: {
+    forKind: kind => indexEntries.filter(f => f.decisionKind === kind),
+    byId: id => indexEntries.find(f => f.id === id),
+  } });
   client = new Client({ name: "test", version: "1" });
   const [a, b] = InMemoryTransport.createLinkedPair(); await server.connect(a); await client.connect(b);
   version = (await call("record", { op: "create", name: "Subject", command: "coal" })).result.version;
@@ -53,6 +228,52 @@ it("seeds eight concerns and reports undisposed concerns", async () => {
   expect(r.outstanding.concerns).toHaveLength(8);
   expect(r.records.concerns).toContainEqual(expect.objectContaining({ id: "agent-context-cost", disposition: "open" }));
   expect(r.outstanding.concerns).toContainEqual(expect.objectContaining({ id: "agent-context-cost" }));
+});
+it("adds a subject concern and preserves its origin through disposition and reinstatement", async () => {
+  const added = await call("record", { op: "concern", id: "vendor-risk", add: true, reason: "Vendor dependency", link: "https://example.com/risk" });
+  expect(added.refused).toBe(false);
+  expect(added.result.records.concerns).toContainEqual(expect.objectContaining({ id: "vendor-risk", phase: "orient", disposition: "open", applicability: "proposed-applicable", raisedReason: "Vendor dependency", link: "https://example.com/risk" }));
+  await call("record", { op: "concern", id: "vendor-risk", disposition: "declined", applicability: "applicable", reason: "Deferred" });
+  await call("record", { op: "concern", id: "vendor-risk", reinstate: true });
+  const resumed = (await call("subject", { op: "resume" })).result;
+  expect(resumed.outstanding.concerns).toContainEqual(expect.objectContaining({ id: "vendor-risk", disposition: "open", reason: "", raisedReason: "Vendor dependency", link: "https://example.com/risk" }));
+});
+it("refuses invalid subject concern additions without changing state", async () => {
+  const before = (await call("subject", { op: "resume" })).result;
+  for (const [args, reason] of [
+    [{ id: "logging", add: true, reason: "Duplicate" }, "concern_exists"],
+    [{ id: "Bad_ID", add: true, reason: "Invalid" }, "invalid_key"],
+    [{ id: "x".repeat(124), add: true, reason: "Invalid" }, "invalid_key"],
+    [{ id: "vendor-risk", add: true }, "reason_required"],
+    [{ id: "vendor-risk", add: true, reason: "Risk", disposition: "declined" }, "invalid_record"],
+    [{ id: "logging", link: "https://example.com" }, "invalid_record"],
+  ] as const) expect((await call("record", { op: "concern", ...args })).reason).toBe(reason);
+  expect((await call("subject", { op: "resume" })).result).toEqual(before);
+  await call("record", { op: "concern", id: "vendor-risk", add: true, reason: "Risk" });
+  expect((await call("record", { op: "concern", id: "vendor-risk", add: true, reason: "Duplicate" })).reason).toBe("concern_exists");
+  const file = storedSubject();
+  const stored = JSON.parse(fs.readFileSync(file, "utf8"));
+  stored.records.concerns = stored.records.concerns.filter((c: any) => c.id !== "agent-context-cost");
+  fs.writeFileSync(file, JSON.stringify(stored));
+  expect((await call("record", { op: "concern", id: "agent-context-cost", add: true, reason: "Catalogue" })).reason).toBe("concern_exists");
+});
+it.each([false, true])("revisits a concern added during extraction, dispositioned in clarify: %s", async (dispositioned) => {
+  await call("record", { op: "create", name: "Extracted", command: "sear" });
+  const key = "extracted";
+  const added = await call("record", { op: "concern", key, id: "vendor-risk", add: true, reason: "Risk" });
+  expect(added.refused).toBe(false);
+  expect(added.result.records.concerns.find((c: any) => c.id === "vendor-risk").phase).toBe("extract");
+  await call("record", { op: "draft", key, field: "problem", text: "Problem" });
+  await call("record", { op: "enter_clarify", key });
+  if (dispositioned) await call("record", { op: "concern", key, id: "vendor-risk", disposition: "decided", applicability: "applicable", reason: "Handled" });
+  const revisited = (await call("record", { op: "revisit", key, destination: "draft", decisionIds: [] })).result;
+  const concern = revisited.records.concerns.find((c: any) => c.id === "vendor-risk");
+  expect(concern.needsRework).toBe(dispositioned);
+  expect(concern.phase).toBe(dispositioned ? "clarify" : "extract");
+  if (dispositioned) {
+    expect((await call("record", { op: "advance", key, destination: "clarify" })).reason).toBe("rework_required");
+    expect((await call("record", { op: "rework", key, collection: "concerns", id: "vendor-risk", text: "Still handled" })).result.records.concerns.find((c: any) => c.id === "vendor-risk").needsRework).toBe(false);
+  }
 });
 it("starts coal at orient and refuses skipped phases", async () => {
   expect((await call("subject", { op: "resume" })).result.phase).toBe("orient");
@@ -273,7 +494,12 @@ it("requires agent context cost disposition for final confirmation through the t
   await sear("unknown", { id: unknown.id, text: "Load", impact: "Sizing" });
   expect((await check()).reason).toBe("concern_undisposed");
   await sear("concern", { id: "agent-context-cost", applicability: "applicable", disposition: "decided", reason: "Handled" });
+  await sear("concern", { id: "vendor-risk", add: true, reason: "Vendor dependency" });
+  expect((await check()).reason).toBe("concern_undisposed");
+  await sear("concern", { id: "vendor-risk", applicability: "applicable", disposition: "declined", reason: "Deferred" });
   expect((await check()).refused).toBe(false);
+  await sear("concern", { id: "vendor-risk", reinstate: true });
+  expect((await check()).reason).toBe("concern_undisposed");
 });
 it("requires reason for each concern disposition and reinstates concerns", async () => {
   expect((await call("record", { op: "concern", id: "logging", applicability: "applicable", disposition: "declined" })).reason).toBe("reason_required");
@@ -321,4 +547,16 @@ it("rejects revisit forward until downstream requirements are reworked", async (
   expect((await call("record", { op: "advance", destination: "specify" })).reason).toBe("rework_required");
   await call("record", { op: "requirement", id: req.id, text: "Still works" });
   expect((await call("record", { op: "advance", destination: "specify" })).result.phase).toBe("specify");
+});
+
+it("keeps the rework refusal short when many records need rework", async () => {
+  await toSpecify();
+  for (let i = 0; i < 6; i++) await call("record", { op: "requirement", text: `Works ${i}` });
+  await call("record", { op: "advance", destination: "design" });
+  const flagged = (await call("record", { op: "revisit", destination: "clarify", decisionIds: [] })).result.outstanding.rework;
+  expect(flagged).toHaveLength(6);
+  const refusal = await call("record", { op: "advance", destination: "specify" });
+  expect(refusal.reason).toBe("rework_required");
+  expect(refusal.message).toContain(flagged[0]);
+  expect(refusal.message).not.toContain(flagged[5]);
 });
