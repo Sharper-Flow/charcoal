@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { repositoryIdentity, stateRoot } from "../src/repository.js";
 import { createServer } from "../src/server.js";
 import { Store } from "../src/store.js";
+import { findings, type Finding } from "../src/findings.js";
 
 let tmp: string;
 let repo: string;
@@ -47,6 +48,77 @@ afterEach(async () => {
   await client.close();
   await server.close();
   fs.rmSync(tmp, { recursive: true, force: true });
+});
+
+async function challengeWithFinding() {
+  await client.close(); await server.close();
+  let entries: Finding[] = [...findings];
+  server = createServer({ stateRoot: root, findingIndex: {
+    forKind: kind => entries.filter(f => f.decisionKind === kind),
+    byId: id => entries.find(f => f.id === id),
+  } });
+  client = new Client({ name: "test", version: "1" });
+  const [a, b] = InMemoryTransport.createLinkedPair(); await server.connect(a); await client.connect(b);
+  let version = (await call("record", { op: "create", target: repo, name: "Subject", command: "sear" })).result.version;
+  const record = async (op: string, args: Record<string, unknown> = {}) => {
+    const response = await call("record", { target: repo, key: "subject", expectedVersion: version, op, ...args });
+    expect(response.refused).toBe(false);
+    version = response.result.version;
+    return response.result;
+  };
+  await record("draft", { field: "problem", text: "Problem" });
+  await record("enter_clarify");
+  const q = (await record("question", { text: "Interface?", decisionKind: "agent-interface" })).records.questions[0];
+  const d = (await record("answer", { id: q.id, answer: "A", quotedWording: "A", settle: true })).settledDecisions[0];
+  for (const id of ["logging", "error-handling", "security", "observability", "testing", "data-migration", "context-security", "agent-context-cost"])
+    await record("concern", { id, applicability: "applicable", disposition: "decided", reason: "Handled" });
+  await record("advance", { destination: "specify" });
+  await record("requirement", { text: "Works" });
+  await record("advance", { destination: "design" });
+  await record("design", { boundaries: "a", ownership: "b", constraints: "c", rationale: "d", qualityScenarios: "e" });
+  await record("advance", { destination: "challenge" });
+  return {
+    d, bump: () => { entries = entries.map(f => ({ ...f, version: f.version + 1 })); },
+    output: async (op: string, args: Record<string, unknown> = {}) => {
+      const response = await call("output", { target: repo, key: "subject", expectedVersion: version, op, ...args });
+      if (!response.refused && response.result?.version) version = response.result.version;
+      return response;
+    },
+  };
+}
+
+it("refuses confirmation of stale findings while allowing proposal and cleanup", async () => {
+  const { d, bump, output } = await challengeWithFinding();
+  bump();
+  const proposal = await output("propose");
+  expect(proposal.refused).toBe(false);
+  const checked = await call("subject", { op: "check_confirmation", target: repo, key: "subject" });
+  expect(checked.reason).toBe("rework_required");
+  expect(checked.message).toContain(d.id);
+  const confirmed = await output("confirm", { bindingDigest: proposal.result.bindingDigest, userConfirmed: true });
+  expect(confirmed.reason).toBe("rework_required");
+  expect(confirmed.message).toContain(d.id);
+  expect((await call("subject", { op: "cleanup", target: repo })).refused).toBe(false);
+  expect((await call("record", { op: "cleanup", target: repo, confirm: true })).refused).toBe(false);
+});
+
+it("refuses output confirmation when a finding becomes stale", async () => {
+  const { d, bump, output } = await challengeWithFinding();
+  const proposal = await output("propose");
+  bump();
+  const confirmed = await output("confirm", { bindingDigest: proposal.result.bindingDigest, userConfirmed: true });
+  expect(confirmed.reason).toBe("rework_required");
+  expect(confirmed.message).toContain(d.id);
+});
+
+it("writes confirmed outputs and allows cleanup after a finding changes", async () => {
+  const { bump, output } = await challengeWithFinding();
+  const proposal = await output("propose");
+  expect(proposal.refused).toBe(false);
+  expect((await output("confirm", { bindingDigest: proposal.result.bindingDigest, userConfirmed: true })).refused).toBe(false);
+  bump();
+  expect((await call("subject", { op: "cleanup", target: repo })).refused).toBe(false);
+  expect((await output("write")).refused).toBe(false);
 });
 
 describe("state roots", () => {

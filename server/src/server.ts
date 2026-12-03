@@ -75,7 +75,7 @@ export function createServer(options: { stateRoot?: string; now?: () => Date; be
     switch (args.op) {
       case "list": return { subjects: store.list(id).map(({ key, name, phase, updatedAt }) => ({ key, name, phase, updatedAt })) };
       case "resume": return view(store.resume(id, args.key), index);
-      case "check_confirmation": { const subject = store.resume(id, args.key); assertConfirmable(subject); return view(subject, index); }
+      case "check_confirmation": { const subject = store.resume(id, args.key); assertConfirmable(subject, index); return view(subject, index); }
       case "cleanup": return { orphans: store.cleanup(false) };
     }
   }));
@@ -143,7 +143,7 @@ export function createServer(options: { stateRoot?: string; now?: () => Date; be
       return { version: subject!.version, bindingDigest: proposal.bindingDigest, files: shown };
     }
     if (args.op === "confirm") return store.mutate(id, args.key, args.expectedVersion, s => {
-      assertConfirmable(s);
+      assertConfirmable(s, index);
       if (!args.userConfirmed) throw new Refusal("confirmation_required", "Explicit user confirmation is required.");
       confirm(s, id, root, args.bindingDigest); return s;
     });

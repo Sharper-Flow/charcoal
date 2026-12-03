@@ -106,7 +106,28 @@ function allItems(r: Records): Item[] {
 }
 function rank(phase: Phase): number { return phase === "extract" ? -1 : phases.indexOf(phase as typeof phases[number]); }
 
-export function outstanding(subject: Subject): Record<string, unknown> {
+function staleReferences(record: Item, index: FindingIndex) {
+  return references(record).flatMap(ref => {
+    const current = index.byId(ref.id);
+    if (current?.version === ref.version) return [];
+    return [{ recordId: record.id, findingId: ref.id, storedVersion: ref.version,
+      currentVersion: current?.version ?? "removed", ...(current ? { summary: current.summary } : {}) }];
+  });
+}
+function staleRecords(r: Records): Item[] {
+  return [...r.questions.filter(q => q.status === "open"), ...r.decisions.filter(d => !d.supersededBy)];
+}
+function reworkIds(r: Records, index: FindingIndex): string[] {
+  const stale = new Set(staleRecords(r).filter(x => staleReferences(x, index).length).map(x => x.id));
+  return allItems(r).filter(x => !x.supersededBy && (x.needsRework || stale.has(x.id))).map(x => x.id);
+}
+function requireReworkResolved(ids: string[]): void {
+  if (!ids.length) return;
+  const more = ids.length > 5 ? ` and ${ids.length - 5} more in outstanding.rework` : "";
+  fail("rework_required", `Affected records need rework: ${ids.slice(0, 5).join(", ")}${more}.`);
+}
+
+export function outstanding(subject: Subject, index: FindingIndex = defaultFindingIndex): Record<string, unknown> {
   const r = recordsFor(subject);
   return {
     draft: fields.filter(f => !r.draft[f] || (!text(r.draft[f].text) && r.draft[f].gap !== true)),
@@ -115,22 +136,22 @@ export function outstanding(subject: Subject): Record<string, unknown> {
     concerns: r.concerns.filter(c => c.disposition === "open"),
     requirements: r.requirements.length === 0 ? ["requirement_required"] : r.requirements.filter(x => x.critical === true && !text(x.check)).map(x => x.id),
     design: !r.design,
-    rework: allItems(r).filter(x => x.needsRework).map(x => x.id),
+    rework: reworkIds(r, index),
   };
 }
-export function view(subject: Subject, index: FindingIndex = defaultFindingIndex): Subject & { outstanding: Record<string, unknown>; settledDecisions: Item[] } {
+export function view(subject: Subject, index: FindingIndex = defaultFindingIndex): Subject & { outstanding: Record<string, unknown>; settledDecisions: Item[]; staleFindings: ReturnType<typeof staleReferences> } {
   const r = recordsFor(subject);
   const shown = { ...r,
     questions: r.questions.map(q => q.status === "open" ? withFindings(q, index) : q),
     decisions: r.decisions.map(d => !d.supersededBy && (d.status === "pending" || d.status === "revisiting") ? withFindings(d, index) : d),
   };
-  return { ...subject, records: shown, outstanding: outstanding(subject), settledDecisions: shown.decisions.filter(d => d.status === "settled" && !d.supersededBy) };
+  return { ...subject, records: shown, outstanding: outstanding(subject, index), staleFindings: staleRecords(r).flatMap(x => staleReferences(x, index)), settledDecisions: shown.decisions.filter(d => d.status === "settled" && !d.supersededBy) };
 }
 
-export function assertConfirmable(subject: Subject): void {
+export function assertConfirmable(subject: Subject, index: FindingIndex = defaultFindingIndex): void {
   const r = recordsFor(subject);
   if (subject.phase !== "challenge") fail("confirmation_phase", "Final confirmation is only allowed in challenge and confirm.");
-  if (allItems(r).some(x => x.needsRework)) fail("rework_required", "Affected records need rework.");
+  requireReworkResolved(reworkIds(r, index));
   if (r.questions.some(q => q.status === "open") || r.decisions.some(d => !d.supersededBy && d.material !== false && (d.status === "pending" || d.status === "revisiting"))) fail("decision_open", "Resolve unanswered questions and open material decisions.");
   if (r.requirements.some(x => x.critical === true && !text(x.check))) fail("check_required", "A critical requirement needs a check.");
   if (r.unknowns.some(x => !text(x.impact))) fail("impact_required", "Name the impact of each unknown.");
@@ -177,7 +198,7 @@ export function operate(subject: Subject, action: string, a: Record<string, any>
         d.status = "pending";
         r.decisions.push(replacement);
         for (const q of r.questions) if (q.decisionId === d.id) q.decisionId = replacement.id;
-      } else { d.status = "settled"; d.quotedWording = wording; d.needsRework = false; }
+      } else { d.status = "settled"; d.quotedWording = wording; d.needsRework = false; if (d.findingRefs) d.findingRefs = refresh(index, d); }
       break;
     }
     case "question": {
@@ -238,10 +259,12 @@ export function operate(subject: Subject, action: string, a: Record<string, any>
       if (!text(a.text)) fail("invalid_record", "Reworked text is required.");
       if (!["questions", "decisions", "concerns"].includes(a.collection)) fail("invalid_record", "This record must be reworked with its own operation.");
       const x = get(r, a.collection, a.id);
-      if (!x.needsRework || x.status === "revisiting") fail("invalid_record", "The record is not eligible for this rework.");
+      const stale = staleRecords(r).includes(x) && staleReferences(x, index).length > 0;
+      if (x.supersededBy || (!x.needsRework && !stale) || x.status === "revisiting") fail("invalid_record", "The record is not eligible for this rework.");
       const field = "reworkContext";
       if (x[field] === a.text) fail("invalid_record", "Rework must change the record.");
       x[field] = a.text;
+      if (x.findingRefs) x.findingRefs = refresh(index, x);
       x.needsRework = false;
       break;
     }
@@ -254,8 +277,8 @@ export function operate(subject: Subject, action: string, a: Record<string, any>
     case "advance": {
       const idx = rank(phase);
       if (idx < 0 || idx >= phases.length - 1 || a.destination !== phases[idx + 1]) fail("invalid_transition", "Advance must move exactly one phase.");
-      const o = outstanding(subject);
-      if ((o.rework as string[]).length) fail("rework_required", "Affected records need rework.");
+      const o = outstanding(subject, index);
+      requireReworkResolved(o.rework as string[]);
       if (phase === "draft" && (o.draft as string[]).length) fail("draft_incomplete", "Complete or mark each draft field as a gap.");
       if (phase === "clarify" && ((o.questions as Item[]).length || (o.decisions as Item[]).length)) fail("clarify_incomplete", "Resolve open questions and decisions.");
       if (phase === "specify" && (o.requirements as string[]).length) fail("specify_incomplete", "A requirement and checks for critical requirements are required.");
