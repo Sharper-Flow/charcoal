@@ -14,8 +14,7 @@ before asking for facts. Find the target repository directory and use it as
 `target` on every Charcoal tool call. Call Charcoal only through the host's
 Charcoal tools; never start or script the server directly. Call `subject` with
 `op: "list"` to list open subjects and their update times. For an existing subject call `subject` with `op: "resume"`
-with its `key`. If the returned `command` is `sear` and its `phase` is
-`extract`, stop and tell the user to resume the subject with `/sear` instead;
+with its `key`. If the returned `phase` is `extract`, stop and tell the user to resume the subject with `/sear` instead;
 do not continue it under `/coal`.
 Otherwise, restore its phase, settled decisions, open items and next step, including after
 compaction or interruption. Do not re-ask a settled decision as unknown.
