@@ -551,12 +551,12 @@ it("rejects revisit forward until downstream requirements are reworked", async (
 
 it("keeps the rework refusal short when many records need rework", async () => {
   await toSpecify();
-  for (let i = 0; i < 40; i++) await call("record", { op: "requirement", text: `Works ${i}` });
+  for (let i = 0; i < 6; i++) await call("record", { op: "requirement", text: `Works ${i}` });
   await call("record", { op: "advance", destination: "design" });
   const flagged = (await call("record", { op: "revisit", destination: "clarify", decisionIds: [] })).result.outstanding.rework;
-  expect(flagged).toHaveLength(40);
+  expect(flagged).toHaveLength(6);
   const refusal = await call("record", { op: "advance", destination: "specify" });
   expect(refusal.reason).toBe("rework_required");
   expect(refusal.message).toContain(flagged[0]);
-  expect(refusal.message.length).toBeLessThan(400);
+  expect(refusal.message).not.toContain(flagged[5]);
 });

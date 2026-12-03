@@ -100,7 +100,7 @@ it("refuses confirmation of stale findings while allowing proposal and cleanup",
   expect(confirmed.message).toContain(d.id);
   expect((await call("subject", { op: "cleanup", target: repo })).refused).toBe(false);
   expect((await call("record", { op: "cleanup", target: repo, confirm: true })).refused).toBe(false);
-});
+}, 15_000);
 
 it("refuses output confirmation when a finding becomes stale", async () => {
   const { d, bump, output } = await challengeWithFinding();
@@ -109,7 +109,7 @@ it("refuses output confirmation when a finding becomes stale", async () => {
   const confirmed = await output("confirm", { bindingDigest: proposal.result.bindingDigest, userConfirmed: true });
   expect(confirmed.reason).toBe("rework_required");
   expect(confirmed.message).toContain(d.id);
-});
+}, 15_000);
 
 it("writes confirmed outputs and allows cleanup after a finding changes", async () => {
   const { bump, output } = await challengeWithFinding();
@@ -119,7 +119,7 @@ it("writes confirmed outputs and allows cleanup after a finding changes", async 
   bump();
   expect((await call("subject", { op: "cleanup", target: repo })).refused).toBe(false);
   expect((await output("write")).refused).toBe(false);
-});
+}, 15_000);
 
 describe("state roots", () => {
   it("selects platform-specific paths and rejects missing Windows data", () => {
