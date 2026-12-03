@@ -3,7 +3,8 @@
 **Recommendation:** Keep the baseline concerns. Let a subject add its own
 concerns, and bring source-backed findings to the decisions they can change.
 Start with the agent-facing interface decision; do not load a research chapter
-into every session. This is a proposal, not accepted behavior.
+into every session. Charcoal now pilots subject concerns and findings at
+agent-interface decisions; replays are pending.
 
 ## What the 23-tool case establishes
 
