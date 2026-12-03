@@ -67,6 +67,7 @@ const proposal = async (locations?: Record<string, string>) => (await call("outp
 const confirm = async (bindingDigest: string) => call("output", { op: "confirm", bindingDigest, userConfirmed: true });
 const mkdir = (relative: string) => fs.mkdirSync(path.join(repo, relative), { recursive: true });
 
+// About thirty tool calls, each spawning Git to resolve the repository; Windows runners exceed the 5 s default.
 it("takes a coal subject through every phase to verified outputs", async () => {
   const create = await call("record", { op: "create", name: "Idea", command: "coal" });
   expect(create.result.phase).toBe("orient");
@@ -98,7 +99,7 @@ it("takes a coal subject through every phase to verified outputs", async () => {
   expect(written.files.map((f: { status: string }) => f.status)).toEqual(p.files.map(() => "written"));
   for (const file of p.files) expect(fs.readFileSync(path.join(repo, file.path), "utf8")).toBe(file.content);
   expect(await call("subject", { op: "resume", key: "idea" })).toMatchObject({ refused: true });
-});
+}, 30_000);
 
 it("uses defaults and renders every settled decision with one exact marker", async () => {
   challenge();
