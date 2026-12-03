@@ -1,6 +1,31 @@
 import { randomUUID } from "node:crypto";
 import { Refusal } from "./errors.js";
 import type { Subject } from "./store.js";
+import { findingById, findingsFor, type DecisionKind, type Finding } from "./findings.js";
+
+export type FindingIndex = { forKind: (kind: DecisionKind) => readonly Finding[]; byId: (id: string) => Finding | undefined };
+export const defaultFindingIndex: FindingIndex = { forKind: findingsFor, byId: findingById };
+type FindingRef = { id: string; version: number };
+function references(record: Item): FindingRef[] {
+  return (record.findingRefs as FindingRef[] | undefined) ?? [];
+}
+function refresh(index: FindingIndex, ...records: (Item | undefined)[]): FindingRef[] {
+  const ids = new Set(records.flatMap(record => record ? references(record).map(ref => ref.id) : []));
+  return [...ids].flatMap(id => {
+    const finding = index.byId(id);
+    return finding ? [{ id: finding.id, version: finding.version }] : [];
+  });
+}
+function publicFinding({ id, version, summary, limits, source, anchor }: Finding) {
+  return { id, version, summary, limits, source, anchor };
+}
+function withFindings(record: Item, index: FindingIndex): Item {
+  const findings = references(record).flatMap(ref => {
+    const finding = index.byId(ref.id);
+    return finding ? [publicFinding(finding)] : [];
+  });
+  return findings.length ? { ...record, findings } : record;
+}
 
 export const phases = ["orient", "draft", "clarify", "specify", "design", "challenge"] as const;
 export type Phase = typeof phases[number] | "extract";
@@ -93,9 +118,13 @@ export function outstanding(subject: Subject): Record<string, unknown> {
     rework: allItems(r).filter(x => x.needsRework).map(x => x.id),
   };
 }
-export function view(subject: Subject): Subject & { outstanding: Record<string, unknown>; settledDecisions: Item[] } {
+export function view(subject: Subject, index: FindingIndex = defaultFindingIndex): Subject & { outstanding: Record<string, unknown>; settledDecisions: Item[] } {
   const r = recordsFor(subject);
-  return { ...subject, records: r, outstanding: outstanding(subject), settledDecisions: r.decisions.filter(d => d.status === "settled" && !d.supersededBy) };
+  const shown = { ...r,
+    questions: r.questions.map(q => q.status === "open" ? withFindings(q, index) : q),
+    decisions: r.decisions.map(d => !d.supersededBy && (d.status === "pending" || d.status === "revisiting") ? withFindings(d, index) : d),
+  };
+  return { ...subject, records: shown, outstanding: outstanding(subject), settledDecisions: shown.decisions.filter(d => d.status === "settled" && !d.supersededBy) };
 }
 
 export function assertConfirmable(subject: Subject): void {
@@ -108,7 +137,7 @@ export function assertConfirmable(subject: Subject): void {
   if (r.concerns.some(c => c.disposition === "open" || !text(c.reason))) fail("concern_undisposed", "Every concern needs a disposition and reason.");
 }
 
-export function operate(subject: Subject, action: string, a: Record<string, any>): Subject {
+export function operate(subject: Subject, action: string, a: Record<string, any>, index: FindingIndex = defaultFindingIndex): Subject {
   const r = recordsFor(subject);
   subject.records = r;
   const phase = subject.phase as Phase;
@@ -123,7 +152,7 @@ export function operate(subject: Subject, action: string, a: Record<string, any>
       if (phase !== "extract") fail("wrong_phase", "Candidates can only be submitted during extraction.");
       if (!text(a.quotedWording)) fail("wording_required", "Quoted wording is required.");
       if (a.decisionKey !== undefined) decisionKey(r, a.question, a.decisionKey, undefined, false);
-      r.decisions.push(item("clarify", { question: a.question, choice: a.choice, rationale: a.rationale, quotedWording: a.quotedWording, decisionKey: a.decisionKey, status: "pending", material: a.material ?? true }));
+      r.decisions.push(item("clarify", { question: a.question, choice: a.choice, rationale: a.rationale, quotedWording: a.quotedWording, decisionKey: a.decisionKey, status: "pending", material: a.material ?? true, ...(a.decisionKind ? { findingRefs: index.forKind(a.decisionKind).map(({ id, version }) => ({ id, version })) } : {}) }));
       break;
     }
     case "agree": {
@@ -143,7 +172,7 @@ export function operate(subject: Subject, action: string, a: Record<string, any>
       const key = decisionKey(r, d.question, a.decisionKey ?? d.decisionKey, d);
       for (const previous of decisionChain(r, d)) previous.decisionKey = key;
       if (a.choice !== undefined || a.rationale !== undefined) {
-        const replacement = item("clarify", { question: d.question, choice: a.choice ?? d.choice, rationale: a.rationale ?? d.rationale, quotedWording: wording, decisionKey: key, status: "settled", material: d.material, replaces: d.id });
+        const replacement = item("clarify", { question: d.question, choice: a.choice ?? d.choice, rationale: a.rationale ?? d.rationale, quotedWording: wording, decisionKey: key, status: "settled", material: d.material, replaces: d.id, ...(d.findingRefs ? { findingRefs: refresh(index, d) } : {}) });
         d.supersededBy = replacement.id;
         d.status = "pending";
         r.decisions.push(replacement);
@@ -154,18 +183,19 @@ export function operate(subject: Subject, action: string, a: Record<string, any>
     case "question": {
       requirePhase(subject, r, "clarify");
       if (!text(a.text)) fail("invalid_record", "Question text is required.");
+      if (a.decisionKind !== undefined && (a.answer !== undefined || a.settle !== undefined)) fail("findings_first", "Review findings before answering or settling.");
       if (a.revisitDecision !== undefined && !text(a.answer)) fail("answer_missing", "A revision needs the answer in the same call.");
       if (a.answer === undefined && r.decisions.some(d => d.question === a.text && d.status === "settled" && !d.supersededBy)) fail("decision_conflict", "The question already has an agreed decision.");
       const dependencies = a.dependsOn ?? [];
       if (dependencies.some((id: string) => !r.questions.some(q => q.id === id) && !r.decisions.some(d => d.id === id))) fail("unknown_dependency", "A dependency does not exist.");
-      const q = item("clarify", { text: a.text, dependsOn: dependencies, status: "open" });
+      const q = item("clarify", { text: a.text, dependsOn: dependencies, status: "open", ...(a.decisionKind ? { findingRefs: index.forKind(a.decisionKind).map(({ id, version }) => ({ id, version })) } : {}) });
       r.questions.push(q);
-      if (a.answer !== undefined) answer(r, q, a);
+      if (a.answer !== undefined) answer(r, q, a, index);
       break;
     }
     case "answer": {
       requirePhase(subject, r, "clarify");
-      answer(r, get(r, "questions", a.id), a);
+      answer(r, get(r, "questions", a.id), a, index);
       break;
     }
     case "concern": {
@@ -251,7 +281,7 @@ export function operate(subject: Subject, action: string, a: Record<string, any>
   return subject;
 }
 
-function answer(r: Records, q: Item, a: Record<string, any>): void {
+function answer(r: Records, q: Item, a: Record<string, any>, index: FindingIndex): void {
   if (!text(a.answer)) fail("answer_missing", "Answer text is required.");
   const old = q.decisionId ? get(r, "decisions", q.decisionId) :
     r.decisions.find(d => d.question === q.text && !d.supersededBy && (d.status === "settled" || d.status === "revisiting"));
@@ -259,7 +289,7 @@ function answer(r: Records, q: Item, a: Record<string, any>): void {
   if (old?.status === "revisiting" && a.revisitDecision !== old.id) fail("decision_conflict", "Name the revisited decision.");
   if (a.settle && !text(a.quotedWording)) fail("wording_required", "Quoted wording is required to settle a decision.");
   const key = decisionKey(r, q.text, a.decisionKey, old, a.settle === true);
-  const d = item("clarify", { question: q.text, choice: a.answer, rationale: a.rationale ?? "", quotedWording: a.quotedWording ?? "", decisionKey: key, status: a.settle ? "settled" : "pending", material: a.material ?? true, ...(old ? { replaces: old.id } : {}) });
+  const d = item("clarify", { question: q.text, choice: a.answer, rationale: a.rationale ?? "", quotedWording: a.quotedWording ?? "", decisionKey: key, status: a.settle ? "settled" : "pending", material: a.material ?? true, ...(old ? { replaces: old.id } : {}), ...(q.findingRefs || old?.findingRefs ? { findingRefs: refresh(index, q, old) } : {}) });
   if (old) {
     for (const previous of decisionChain(r, old)) previous.decisionKey = key;
     if (old.status === "revisiting") old.status = "settled";

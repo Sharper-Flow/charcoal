@@ -7,6 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import { beforeEach, afterEach, expect, it } from "vitest";
 import { createServer } from "../src/server.js";
+import { findings, type Finding } from "../src/findings.js";
 
 let tmp: string, repo: string, version: string, repoBefore: string[];
 const snapshot = (dir: string): string[] => fs.readdirSync(dir, { recursive: true, withFileTypes: true })
@@ -18,6 +19,7 @@ const storedSubject = (key = "subject"): string => {
   return path.join(tmp, "state", "repos", repos[0], "subjects", `subject-${key}.json`);
 };
 let client: Client, server: ReturnType<typeof createServer>;
+let indexEntries: Finding[];
 const call = async (name: string, args: Record<string, unknown> = {}) => {
   const defaults = name === "subject" ? { key: "subject" }
     : name === "record" && args.op === "create" ? {}
@@ -33,12 +35,110 @@ const draft = async () => {
 const toClarify = async () => { await call("record", { op: "advance", destination: "draft" }); await draft(); await call("record", { op: "advance", destination: "clarify" }); };
 const toSpecify = async () => { await toClarify(); await call("record", { op: "advance", destination: "specify" }); };
 
+it("delivers findings before a tagged question can settle", async () => {
+  await toClarify();
+  const before = (await call("subject", { op: "resume" })).result;
+  for (const extra of [{ answer: "A" }, { settle: true }]) {
+    expect((await call("record", { op: "question", text: "Interface?", decisionKind: "agent-interface", ...extra })).reason).toBe("findings_first");
+    expect((await call("subject", { op: "resume" })).result).toEqual(before);
+  }
+  expect((await call("record", { op: "question", text: "Interface?", decisionKind: "unknown" })).reason).toBe("invalid_input");
+  const tagged = (await call("record", { op: "question", text: "Interface?", decisionKind: "agent-interface" })).result;
+  const q = tagged.records.questions[0];
+  expect(q.findingRefs).toHaveLength(3);
+  expect(q.findings).toHaveLength(3);
+  expect(tagged.outstanding.questions[0]).toEqual({ ...q, findings: undefined });
+  expect(q.findings[0]).toMatchObject({ id: "minimal-task-shaped-surface", version: 1, summary: expect.any(String), limits: expect.any(String), source: expect.any(String), anchor: expect.any(String) });
+  const pending = (await call("record", { op: "answer", id: q.id, answer: "A", quotedWording: "A" })).result;
+  expect(pending.records.decisions[0].findingRefs).toEqual(q.findingRefs);
+  expect(pending.records.decisions[0].findings).toHaveLength(3);
+  const settled = (await call("record", { op: "agree", id: q.id, choice: "B", quotedWording: "B" })).result;
+  expect(settled.settledDecisions[0].findingRefs).toEqual(q.findingRefs);
+  expect(settled.settledDecisions[0].findings).toBeUndefined();
+  expect(settled.records.decisions[0].findings).toBeUndefined();
+  const plain = (await call("record", { op: "question", text: "Unrelated?" })).result.records.questions.at(-1);
+  expect(plain.findingRefs).toBeUndefined();
+  expect(plain.findings).toBeUndefined();
+});
+
+it("retains extracted candidate references through clarify and correction", async () => {
+  await call("record", { op: "create", name: "Extracted", command: "sear" });
+  const key = "extracted";
+  const args = { key, question: "Interface?", choice: "A", rationale: "R", quotedWording: "A" };
+  expect((await call("record", { op: "candidate", ...args, decisionKind: "unknown" })).reason).toBe("invalid_input");
+  const plain = (await call("record", { op: "candidate", ...args, question: "Unrelated?" })).result.records.decisions[0];
+  expect(plain.findingRefs).toBeUndefined();
+  expect(plain.findings).toBeUndefined();
+  const tagged = (await call("record", { op: "candidate", ...args, decisionKind: "agent-interface" })).result.records.decisions[1];
+  expect(tagged.findings).toHaveLength(3);
+  expect(tagged.findingRefs).toHaveLength(3);
+  await call("record", { op: "draft", key, field: "problem", text: "Problem" });
+  const entered = (await call("record", { op: "enter_clarify", key })).result;
+  expect(entered.records.decisions[1].findingRefs).toEqual(tagged.findingRefs);
+  indexEntries = indexEntries.slice(0, 1).map(f => ({ ...f, version: 2 }));
+  const corrected = (await call("record", { op: "agree", key, id: tagged.id, choice: "B", quotedWording: "B" })).result;
+  expect(corrected.settledDecisions[0].findingRefs).toEqual([{ id: tagged.findingRefs[0].id, version: 2 }]);
+});
+
+it.each(["specify", "design"])("delivers tagged question findings in %s", async phase => {
+  await toSpecify();
+  if (phase === "design") {
+    await call("record", { op: "requirement", text: "Works" });
+    await call("record", { op: "advance", destination: "design" });
+  }
+  const result = (await call("record", { op: "question", text: "Interface?", decisionKind: "agent-interface" })).result;
+  expect(result.records.questions[0].findings).toHaveLength(3);
+  expect(result.records.questions[0].findingRefs).toHaveLength(3);
+});
+
+it("refreshes references on answer and revisit while showing only active findings", async () => {
+  await toClarify();
+  const q = (await call("record", { op: "question", text: "Interface?", decisionKind: "agent-interface" })).result.records.questions[0];
+  indexEntries = indexEntries.slice(0, 2).map(f => ({ ...f, version: 2 }));
+  const shown = (await call("subject", { op: "resume" })).result;
+  expect(shown.records.questions[0].findings.map((f: any) => f.version)).toEqual([2, 2]);
+  const answered = (await call("record", { op: "answer", id: q.id, answer: "A", settle: true, quotedWording: "A" })).result;
+  expect(answered.settledDecisions[0].findingRefs).toEqual(q.findingRefs.slice(0, 2).map((f: any) => ({ ...f, version: 2 })));
+  expect(answered.records.questions[0].findings).toBeUndefined();
+  await call("record", { op: "advance", destination: "specify" });
+  const revisiting = (await call("record", { op: "revisit", destination: "clarify", decisionIds: [answered.settledDecisions[0].id] })).result;
+  expect(revisiting.records.decisions[0].findings).toHaveLength(2);
+  indexEntries = indexEntries.slice(0, 1).map(f => ({ ...f, version: 3 }));
+  const revised = (await call("record", { op: "answer", id: q.id, answer: "B", settle: true, quotedWording: "B", revisitDecision: answered.settledDecisions[0].id })).result;
+  expect(revised.settledDecisions[0].findingRefs).toEqual([{ id: q.findingRefs[0].id, version: 3 }]);
+  expect(revised.records.decisions[0].findings).toBeUndefined();
+});
+
+it("carries references through an untagged revision question and the tagged backstop", async () => {
+  await toClarify();
+  const q = (await call("record", { op: "question", text: "Interface?", decisionKind: "agent-interface" })).result.records.questions[0];
+  const first = (await call("record", { op: "answer", id: q.id, answer: "A", settle: true, quotedWording: "A" })).result.settledDecisions[0];
+  await call("record", { op: "advance", destination: "specify" });
+  await call("record", { op: "revisit", destination: "clarify", decisionIds: [first.id] });
+  indexEntries = indexEntries.slice(1).map(f => ({ ...f, version: 2 }));
+  const revised = (await call("record", { op: "question", text: "Interface?", answer: "B", settle: true, quotedWording: "B", revisitDecision: first.id })).result.settledDecisions[0];
+  expect(revised.findingRefs).toEqual(q.findingRefs.slice(1).map((f: any) => ({ ...f, version: 2 })));
+
+  await call("record", { op: "advance", destination: "specify" });
+  await call("record", { op: "revisit", destination: "clarify", decisionIds: [revised.id] });
+  const asked = (await call("record", { op: "question", text: "Interface?", decisionKind: "agent-interface" })).result.records.questions.at(-1);
+  expect(asked.findings.map((f: any) => f.id)).toEqual(indexEntries.map(f => f.id));
+  const backstop = (await call("record", { op: "answer", id: asked.id, answer: "C", settle: true, quotedWording: "C", revisitDecision: revised.id })).result;
+  expect(backstop.settledDecisions.map((d: any) => d.choice)).toEqual(["C"]);
+  expect(backstop.settledDecisions[0].findingRefs).toEqual(revised.findingRefs);
+  expect(backstop.records.questions.at(-1).findings).toBeUndefined();
+});
+
 beforeEach(async () => {
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), "charcoal-engine-"));
   repo = path.join(tmp, "repo"); fs.mkdirSync(repo);
   execFileSync("git", ["init", "-q", repo]);
   repoBefore = snapshot(repo);
-  server = createServer({ stateRoot: path.join(tmp, "state") });
+  indexEntries = [...findings];
+  server = createServer({ stateRoot: path.join(tmp, "state"), findingIndex: {
+    forKind: kind => indexEntries.filter(f => f.decisionKind === kind),
+    byId: id => indexEntries.find(f => f.id === id),
+  } });
   client = new Client({ name: "test", version: "1" });
   const [a, b] = InMemoryTransport.createLinkedPair(); await server.connect(a); await client.connect(b);
   version = (await call("record", { op: "create", name: "Subject", command: "coal" })).result.version;

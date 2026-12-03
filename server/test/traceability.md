@@ -15,6 +15,7 @@ Engine, output and server tests call the MCP `subject`, `record` or `output` too
 | Example 9: resume without re-asking | `returns phase, open items and settled decisions on resume`; avoiding repetition is skill-only. |
 | Example 10 and concerns | `seeds eight concerns and reports undisposed concerns`; `requires agent context cost disposition for final confirmation through the tools alone`; `refuses final confirmation until every completion condition and concern holds`. Applicability is skill-only. |
 | Subject concerns | `adds a subject concern and preserves its origin through disposition and reinstatement`; `refuses invalid subject concern additions without changing state`; `revisits a concern added during extraction, dispositioned in clarify: …`. |
+| Decision findings and reference delivery | `delivers findings before a tagged question can settle`; `retains extracted candidate references through clarify and correction`; `refreshes references on answer and revisit while showing only active findings`; `carries references through an untagged revision question and the tagged backstop`. Finding presentation to the user remains skill-only. |
 | Decisions, not transcript; one home | `uses defaults and renders every settled decision with one exact marker`; `renders the correction but not a candidate the user did not accept`; `shares a key across a superseded decision chain`; `writes the bound files, verifies them and removes recovery state without changing Git index, HEAD or refs`. Other transcript and duplication judgments are skill-only. |
 | CAFE(S) review | Skill-only. |
 | Revisits | `requires a revisit before a changed answer`; `rejects revisit forward until downstream requirements are reworked`; `refuses to advance past a decision under revisit until it is answered`; `flags dispositioned concerns, not open ones, on revisit`; `refuses revisiting extraction, which would bypass rework`; `starts coal at orient and refuses skipped phases`. |
@@ -29,6 +30,7 @@ Engine, output and server tests call the MCP `subject`, `record` or `output` too
 | `record_missing`, `disposition_required`, `invalid_record` | `refuses out-of-phase and invalid records without changing state` |
 | `wording_required` | `requires quoted candidate wording and keeps extracted draft material as draft`; `refuses absent answers and requires quoted wording to settle` |
 | `answer_missing` | `refuses absent answers and requires quoted wording to settle`; `refuses a revision question without its answer in the same call`; `explains how to answer a revisiting decision instead of agreeing` |
+| `findings_first`, `invalid_input` | `delivers findings before a tagged question can settle`; `retains extracted candidate references through clarify and correction`; `returns specific structured refusals for invalid operation fields` |
 | `unknown_dependency` | `refuses unknown question dependencies` |
 | `decision_conflict` | `requires a revisit before a changed answer`; `refuses a conflicting answer to a second instance of an agreed question` |
 | `reason_required` | `requires reason for each concern disposition and reinstates concerns` |

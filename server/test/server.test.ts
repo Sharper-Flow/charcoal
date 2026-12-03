@@ -163,7 +163,7 @@ describe("subject tools", () => {
         op: "string", target: "string", key: "string", expectedVersion: "string",
         name: "string", command: "string", confirm: "boolean", field: "string", text: "string",
         gap: "boolean", question: "string", choice: "string", rationale: "string", quotedWording: "string",
-        material: "boolean", decisionKey: "string", id: "string", dependsOn: "array", answer: "string",
+        material: "boolean", decisionKey: "string", decisionKind: "string", id: "string", dependsOn: "array", answer: "string",
         settle: "boolean", revisitDecision: "string", applicability: "string", disposition: "string",
         reason: "string", reinstate: "boolean", add: "boolean", link: "string", critical: "boolean", check: "string", impact: "string",
         boundaries: "string", ownership: "string", constraints: "string", qualityScenarios: "string",
@@ -191,6 +191,8 @@ describe("subject tools", () => {
       for (const [field, type] of Object.entries(fields[tool.name])) expect(schema.properties?.[field].type, `${tool.name}.${field}`).toBe(type);
     }
     const properties = (name: string) => (tools.find(t => t.name === name)?.inputSchema as { properties: Record<string, any> }).properties;
+    expect(properties("record").decisionKind.enum).toEqual(["agent-interface"]);
+    expect(tools.find(t => t.name === "record")?.description).toContain("Question and candidate accept decisionKind");
     for (const field of ["dependsOn", "decisionIds"]) expect(properties("record")[field].items, `record.${field}`).toEqual({ type: "string" });
     expect(properties("output").locations).toMatchObject({ additionalProperties: false, properties: { requirements: { type: "string" }, design: { type: "string" }, decisions: { type: "string" } } });
   });
@@ -232,6 +234,7 @@ describe("subject tools", () => {
       { tool: "record", args: { op: "concern", target: repo, key: "one", expectedVersion: "v", id: "risk", link: 4 }, op: "concern", field: "link" },
       { tool: "record", args: { op: "draft", target: repo, key: "one", expectedVersion: "v", field: "problem", add: true }, op: "draft", field: "add" },
       { tool: "record", args: { op: "draft", target: repo, key: "one", expectedVersion: "v", field: "problem", link: "x" }, op: "draft", field: "link" },
+      { tool: "record", args: { op: "draft", target: repo, key: "one", expectedVersion: "v", field: "problem", decisionKind: "agent-interface" }, op: "draft", field: "decisionKind" },
       { tool: "record", args: { op: "candidate", target: repo, key: "one", expectedVersion: "v", question: "Why?", choice: "Yes", rationale: "Needed", material: "True" }, op: "candidate", field: "material" },
       { tool: "output", args: { op: "confirm", target: repo, key: "one", expectedVersion: "v", bindingDigest: "x", userConfirmed: "True" }, op: "confirm", field: "userConfirmed" },
     ];
