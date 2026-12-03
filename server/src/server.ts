@@ -136,7 +136,7 @@ export function createServer(options: { stateRoot?: string; now?: () => Date; be
       let shown: unknown[] = [];
       const subject = await store.mutate(id, args.key, args.expectedVersion, s => {
         editable(s);
-        const proposal = propose(s, id, root, args.locations ?? {});
+        const proposal = propose(s, id, root, args.locations ?? {}, index);
         shown = proposal.files; s.records.proposal = proposal.proposal; return s;
       });
       const proposal = subject!.records.proposal as Proposal;

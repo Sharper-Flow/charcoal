@@ -6,12 +6,15 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { createServer } from "../src/server.js";
+import type { Finding } from "../src/findings.js";
 
 let tmp: string, repo: string, version: string;
 let client: Client, server: ReturnType<typeof createServer>;
 let beforeOutputCommit: ((file: string) => void) | undefined;
+let entries: Finding[];
 async function connect() {
-  server = createServer({ stateRoot: path.join(tmp, "state"), beforeOutputCommit: file => beforeOutputCommit?.(file) });
+  server = createServer({ stateRoot: path.join(tmp, "state"), beforeOutputCommit: file => beforeOutputCommit?.(file),
+    findingIndex: { forKind: kind => entries.filter(f => f.decisionKind === kind), byId: id => entries.find(f => f.id === id) } });
   client = new Client({ name: "test", version: "1" });
   const [a, b] = InMemoryTransport.createLinkedPair();
   await server.connect(a); await client.connect(b);
@@ -30,6 +33,8 @@ beforeEach(async () => {
   repo = path.join(tmp, "repo"); fs.mkdirSync(repo);
   execFileSync("git", ["init", "-q", repo]);
   beforeOutputCommit = undefined;
+  entries = [{ id: "test-finding", version: 2, decisionKind: "agent-interface", sourceDigest: "test",
+    source: "research/tooling.md", anchor: "tool-surface", summary: "Summary", limits: "Limits" }];
   await connect();
   version = (await call("record", { op: "create", name: "Subject", command: "sear" })).result.version;
 });
@@ -66,6 +71,42 @@ function challenge() {
 const proposal = async (locations?: Record<string, string>) => (await call("output", { op: "propose", ...(locations ? { locations } : {}) })).result;
 const confirm = async (bindingDigest: string) => call("output", { op: "confirm", bindingDigest, userConfirmed: true });
 const mkdir = (relative: string) => fs.mkdirSync(path.join(repo, relative), { recursive: true });
+
+it("renders finding references from the injected index in the written decision", async () => {
+  challenge();
+  updateStored(s => { s.records.decisions[0].findingRefs = [{ id: "test-finding", version: 2 }]; });
+  const p = await proposal();
+  const decision = p.files.find((f: any) => f.key === "which-storage");
+  expect(decision.content).toContain("## Finding references\n\n- test-finding (version 2) — Charcoal repository: research/tooling.md#tool-surface\n");
+  expect((await confirm(p.bindingDigest)).refused).toBe(false);
+  expect((await call("output", { op: "write" })).refused).toBe(false);
+  expect(fs.readFileSync(path.join(repo, decision.path), "utf8")).toBe(decision.content);
+});
+
+it("renders only id and version for a removed finding", async () => {
+  challenge();
+  updateStored(s => { s.records.decisions[0].findingRefs = [{ id: "removed-finding", version: 3 }]; });
+  const decision = (await proposal()).files.find((f: any) => f.key === "which-storage");
+  expect(decision.content).toContain("## Finding references\n\n- removed-finding (version 3)\n");
+});
+
+it("keeps decisions without finding references byte-identical", async () => {
+  challenge();
+  const decision = (await proposal()).files.find((f: any) => f.key === "which-storage");
+  expect(decision.content).toBe("<!-- Charcoal: subject -->\n\n# Decision: Which storage?\n\n## Choice\n\nFiles\n\n## Rationale\n\nSimple\n\n## Quoted wording\n\nUse files\n");
+});
+
+it("writes the shown reference when index metadata changes after proposal", async () => {
+  challenge();
+  updateStored(s => { s.records.decisions[0].findingRefs = [{ id: "test-finding", version: 2 }]; });
+  const p = await proposal();
+  const decision = p.files.find((f: any) => f.key === "which-storage");
+  expect(decision.content).toContain("research/tooling.md#tool-surface");
+  entries = entries.map(f => ({ ...f, source: "research/changed.md", anchor: "changed" }));
+  expect((await confirm(p.bindingDigest)).refused).toBe(false);
+  expect((await call("output", { op: "write" })).refused).toBe(false);
+  expect(fs.readFileSync(path.join(repo, decision.path), "utf8")).toBe(decision.content);
+});
 
 // About thirty tool calls, each spawning Git to resolve the repository; Windows runners exceed the 5 s default.
 it("takes a coal subject through every phase to verified outputs", async () => {
