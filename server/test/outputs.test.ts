@@ -67,6 +67,39 @@ const proposal = async (locations?: Record<string, string>) => (await call("outp
 const confirm = async (bindingDigest: string) => call("output", { op: "confirm", bindingDigest, userConfirmed: true });
 const mkdir = (relative: string) => fs.mkdirSync(path.join(repo, relative), { recursive: true });
 
+it("takes a coal subject through every phase to verified outputs", async () => {
+  const create = await call("record", { op: "create", name: "Idea", command: "coal" });
+  expect(create.result.phase).toBe("orient");
+  const step = async (name: string, args: Record<string, unknown>) => {
+    const response = await call(name, { key: "idea", ...args });
+    expect(response, `${name} ${args.op}`).toMatchObject({ refused: false });
+    return response.result;
+  };
+  expect((await step("record", { op: "advance", destination: "draft" })).phase).toBe("draft");
+  for (const field of ["problem", "users", "goals", "constraints", "exclusions", "assumptions", "candidateChecks"]) {
+    await step("record", { op: "draft", field, ...(field === "assumptions" ? { gap: true } : { text: `Draft ${field}` }) });
+  }
+  expect((await step("record", { op: "advance", destination: "clarify" })).phase).toBe("clarify");
+  const question = (await step("record", { op: "question", text: "Where to store?", dependsOn: [] })).records.questions[0];
+  await step("record", { op: "answer", id: question.id, answer: "Files", quotedWording: "Use files", settle: true });
+  const state = await step("subject", { op: "resume" });
+  for (const concern of state.records.concerns) {
+    await step("record", { op: "concern", id: concern.id, applicability: "applicable", disposition: "declined", reason: "No further work needed" });
+  }
+  await step("record", { op: "advance", destination: "specify" });
+  await step("record", { op: "requirement", text: "Save the idea", critical: true, check: "Read it back" });
+  await step("record", { op: "advance", destination: "design" });
+  await step("record", { op: "design", boundaries: "Client", ownership: "Server", constraints: "Local", rationale: "Simple", qualityScenarios: "Read promptly" });
+  await step("record", { op: "advance", destination: "challenge" });
+  const p = await step("output", { op: "propose" });
+  expect(p.files).toHaveLength(3);
+  await step("output", { op: "confirm", bindingDigest: p.bindingDigest, userConfirmed: true });
+  const written = await step("output", { op: "write" });
+  expect(written.files.map((f: { status: string }) => f.status)).toEqual(p.files.map(() => "written"));
+  for (const file of p.files) expect(fs.readFileSync(path.join(repo, file.path), "utf8")).toBe(file.content);
+  expect(await call("subject", { op: "resume", key: "idea" })).toMatchObject({ refused: true });
+});
+
 it("uses defaults and renders every settled decision with one exact marker", async () => {
   challenge();
   updateStored(s => s.records.decisions.push({ ...s.records.decisions[0], id: "retention", question: "How long?", choice: "One week", quotedWording: "Keep for a week", decisionKey: "retention" }));

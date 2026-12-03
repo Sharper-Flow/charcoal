@@ -42,8 +42,11 @@ draft material to the user for agreement or correction. Use `record` with `op: "
 candidates; for a correction pass the corrected choice and quoted wording to
 `record` with `op: "agree"`, not acceptance of the original. Preserve wording that binds.
 
-Use `record` with `op: "enter_clarify"` after extraction and review. Turn gaps and uncertain
-material into clarify items. Investigate what evidence can establish instead
+Use `record` with `op: "enter_clarify"` after extraction and review.
+
+## Clarify
+
+Turn gaps and uncertain material into clarify items. Investigate what evidence can establish instead
 of asking the user. For a decision that evidence cannot settle, ask one
 question at a time in dependency order, with a recommendation and its
 consequence. Use `record` with `op: "question"` with dependency IDs; record the answer with

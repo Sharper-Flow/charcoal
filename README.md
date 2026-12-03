@@ -7,7 +7,7 @@
 
 Charcoal helps senior software engineers and coding agents prepare a repository or turn ideas into a complete specification.
 
-`/sear` refines the current subject into confirmed requirements and design. The other commands remain in design.
+`/coal` takes an idea to confirmed requirements and design; `/sear` refines the current subject. `/charcoal` remains in design.
 
 ## What it will do
 
@@ -21,11 +21,11 @@ The intended output depends on the project and the decisions its user makes; Cha
 
 ## Hosts
 
-`/sear` runs on OpenCode v2 CLI. Its Claude Code entry follows the documented skill and hook mechanisms, but has not been run there. The goal is equivalent behavior across both, not a separate product for each host.
+`/sear` runs on OpenCode v2 CLI. The `/coal` and `/sear` Claude Code entries follow the documented skill and hook mechanisms, but have not been run there. The goal is equivalent behavior across both, not a separate product for each host.
 
 ## Installation
 
-Install `/sear` from a clone using the [installation guide](INSTALL.md). Charcoal is not published to a marketplace or package registry.
+Install `/coal` and `/sear` from a clone using the [installation guide](INSTALL.md). Charcoal is not published to a marketplace or package registry.
 
 ## Research
 
@@ -46,7 +46,7 @@ The [product vision](.concord/docs/product-vision.md) describes the intended aud
 
 ## Repository layout
 
-`.concord/` is the Product knowledge home. `.concord/docs/` holds the research, the domain registry and the vision; `.concord/law/` holds Product law. Architecture decisions are in [`.concord/law/decisions/`](.concord/law/decisions/). `server/` holds the MCP server and engine, `skills/sear/` the shared skill, `hosts/` the Claude Code and OpenCode adapters, and `brand/` the logo, icon and README banner.
+`.concord/` is the Product knowledge home. `.concord/docs/` holds the research, the domain registry and the vision; `.concord/law/` holds Product law. Architecture decisions are in [`.concord/law/decisions/`](.concord/law/decisions/). `server/` holds the MCP server and engine, `skills/` the skills, `hosts/` the Claude Code and OpenCode adapters, and `brand/` the logo, icon and README banner.
 
 ## Licence
 
