@@ -6,11 +6,11 @@ import { findingById, findingsFor, type DecisionKind, type Finding } from "./fin
 export type FindingIndex = { forKind: (kind: DecisionKind) => readonly Finding[]; byId: (id: string) => Finding | undefined };
 export const defaultFindingIndex: FindingIndex = { forKind: findingsFor, byId: findingById };
 type FindingRef = { id: string; version: number };
-function references(record: Item): FindingRef[] {
+export function findingReferences(record: Record<string, unknown>): FindingRef[] {
   return (record.findingRefs as FindingRef[] | undefined) ?? [];
 }
 function refresh(index: FindingIndex, ...records: (Item | undefined)[]): FindingRef[] {
-  const ids = new Set(records.flatMap(record => record ? references(record).map(ref => ref.id) : []));
+  const ids = new Set(records.flatMap(record => record ? findingReferences(record).map(ref => ref.id) : []));
   return [...ids].flatMap(id => {
     const finding = index.byId(id);
     return finding ? [{ id: finding.id, version: finding.version }] : [];
@@ -20,7 +20,7 @@ function publicFinding({ id, version, summary, limits, source, anchor }: Finding
   return { id, version, summary, limits, source, anchor };
 }
 function withFindings(record: Item, index: FindingIndex): Item {
-  const findings = references(record).flatMap(ref => {
+  const findings = findingReferences(record).flatMap(ref => {
     const finding = index.byId(ref.id);
     return finding ? [publicFinding(finding)] : [];
   });
@@ -107,7 +107,7 @@ function allItems(r: Records): Item[] {
 function rank(phase: Phase): number { return phase === "extract" ? -1 : phases.indexOf(phase as typeof phases[number]); }
 
 function staleReferences(record: Item, index: FindingIndex) {
-  return references(record).flatMap(ref => {
+  return findingReferences(record).flatMap(ref => {
     const current = index.byId(ref.id);
     if (current?.version === ref.version) return [];
     return [{ recordId: record.id, findingId: ref.id, storedVersion: ref.version,
@@ -127,7 +127,7 @@ function requireReworkResolved(ids: string[]): void {
   fail("rework_required", `Affected records need rework: ${ids.slice(0, 5).join(", ")}${more}.`);
 }
 
-export function outstanding(subject: Subject, index: FindingIndex = defaultFindingIndex): Record<string, unknown> {
+export function outstanding(subject: Subject, index: FindingIndex): Record<string, unknown> {
   const r = recordsFor(subject);
   return {
     draft: fields.filter(f => !r.draft[f] || (!text(r.draft[f].text) && r.draft[f].gap !== true)),
@@ -139,7 +139,7 @@ export function outstanding(subject: Subject, index: FindingIndex = defaultFindi
     rework: reworkIds(r, index),
   };
 }
-export function view(subject: Subject, index: FindingIndex = defaultFindingIndex): Subject & { outstanding: Record<string, unknown>; settledDecisions: Item[]; staleFindings: ReturnType<typeof staleReferences> } {
+export function view(subject: Subject, index: FindingIndex): Subject & { outstanding: Record<string, unknown>; settledDecisions: Item[]; staleFindings: ReturnType<typeof staleReferences> } {
   const r = recordsFor(subject);
   const shown = { ...r,
     questions: r.questions.map(q => q.status === "open" ? withFindings(q, index) : q),
@@ -148,7 +148,7 @@ export function view(subject: Subject, index: FindingIndex = defaultFindingIndex
   return { ...subject, records: shown, outstanding: outstanding(subject, index), staleFindings: staleRecords(r).flatMap(x => staleReferences(x, index)), settledDecisions: shown.decisions.filter(d => d.status === "settled" && !d.supersededBy) };
 }
 
-export function assertConfirmable(subject: Subject, index: FindingIndex = defaultFindingIndex): void {
+export function assertConfirmable(subject: Subject, index: FindingIndex): void {
   const r = recordsFor(subject);
   if (subject.phase !== "challenge") fail("confirmation_phase", "Final confirmation is only allowed in challenge and confirm.");
   requireReworkResolved(reworkIds(r, index));
@@ -158,7 +158,7 @@ export function assertConfirmable(subject: Subject, index: FindingIndex = defaul
   if (r.concerns.some(c => c.disposition === "open" || !text(c.reason))) fail("concern_undisposed", "Every concern needs a disposition and reason.");
 }
 
-export function operate(subject: Subject, action: string, a: Record<string, any>, index: FindingIndex = defaultFindingIndex): Subject {
+export function operate(subject: Subject, action: string, a: Record<string, any>, index: FindingIndex): Subject {
   const r = recordsFor(subject);
   subject.records = r;
   const phase = subject.phase as Phase;

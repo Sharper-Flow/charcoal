@@ -3,7 +3,7 @@ import { createHash, randomUUID } from "node:crypto";
 import * as fs from "node:fs";
 import path from "node:path";
 import { Refusal } from "./errors.js";
-import { ensureDecisionKeys, type FindingIndex, type Records } from "./engine.js";
+import { ensureDecisionKeys, findingReferences, type FindingIndex, type Records } from "./engine.js";
 import type { Subject } from "./store.js";
 
 export const outputMarker = (key: string): string => `<!-- Charcoal: ${key} -->`;
@@ -143,7 +143,7 @@ export function propose(subject: Subject, identity: string, root: string, locati
         current = previous;
       }
       return { path: file, key, content: header + `# Decision: ${present(decision.question)}\n\n` + chain.map((d, i) => {
-        const refs = (d.findingRefs as { id: string; version: number }[] | undefined) ?? [];
+        const refs = findingReferences(d);
         const findings = refs.length ? `\n## Finding references\n\n${refs.map(ref => {
           const finding = index.byId(ref.id);
           return `- ${ref.id} (version ${ref.version})${finding ? ` — Charcoal repository: ${finding.source}#${finding.anchor}` : ""}`;
