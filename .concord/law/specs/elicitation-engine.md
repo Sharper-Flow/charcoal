@@ -69,9 +69,11 @@ Neither host can block reply text. The server cannot prevent an implementation p
 
 [Distribution and command names](../decisions/CHD-0002-distribution-and-commands.md) requires bare `/coal` and `/sear` on Claude Code CLI and OpenCode v2 CLI. Install instructions register the server at user scope. Host references describe [Claude skills](https://code.claude.com/docs/en/skills), [Claude MCP](https://code.claude.com/docs/en/mcp), [OpenCode commands](https://opencode.ai/docs/commands), [OpenCode skills](https://opencode.ai/docs/skills) and [OpenCode MCP servers](https://opencode.ai/docs/mcp-servers).
 
-On Claude Code, a user-scope skill provides bare `/sear`, and a `SessionStart` compact hook restores context. This entry follows the vendor documentation for [skills](https://code.claude.com/docs/en/skills) and [hooks](https://code.claude.com/docs/en/hooks); no run has yet verified it.
+On Claude Code, user-scope skills provide bare `/coal` and `/sear`, and a `SessionStart` compact hook restores context. These entries follow the vendor documentation for [skills](https://code.claude.com/docs/en/skills) and [hooks](https://code.claude.com/docs/en/hooks); no run has yet verified them.
 
 On OpenCode, a `/sear` command file mentions `@sear` in its body, the user installs the skill, and a plugin restores context on compaction. The `@sear` entry through the command route was verified on OpenCode 2.4.1.
+
+On OpenCode, the `/coal` command file tells the model to load the `coal` skill with the skill tool because OpenCode 2.4.1 does not resolve `@` mentions in stored command templates. This entry was verified through the command route on OpenCode 2.4.1.
 
 ## Traceability
 

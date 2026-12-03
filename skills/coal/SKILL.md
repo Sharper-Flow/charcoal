@@ -20,12 +20,13 @@ Otherwise, restore its phase, settled decisions, open items and next step, inclu
 compaction or interruption. Do not re-ask a settled decision as unknown.
 
 For a new subject, propose a short name and obtain the user's agreement; call
-`record` with `op: "create"` and `command: "coal"`. If the key collides, offer to resume
+`record` with `op: "create"`, the agreed `name` and `command: "coal"`. If the key collides, offer to resume
 or choose another name. Use the latest returned `version` as `expectedVersion`
-for each mutation. On a stale-version refusal, resume and reconcile the state
+for each mutation. Pass the subject `key` on every mutation except create and cleanup.
+On a stale-version refusal, resume and reconcile the state
 before continuing; do not overwrite another session's work. Follow other
 refusals and report what remains unmet. If the user requests a rename, use
-`record` with `op: "rename"`; if the user requests abandonment, use `record`
+`record` with `op: "rename"` and the new `name`; if the user requests abandonment, use `record`
 with `op: "abandon"`. `subject` with `op: "cleanup"` first
 reports missing repository entries with `confirm: false`; remove them with
 `record`, `op: "cleanup"`, and `confirm: true` only on the user's request.
@@ -34,44 +35,46 @@ reports missing repository entries with `confirm: false`; remove them with
 
 In orient, examine the request, the repository and its instructions, existing
 contracts and relevant examples before asking for facts. Complete this investigation before
-using `record` with `op: "advance"` to `draft`; orient records no material.
+using `record` with `op: "advance"` and `destination: "draft"`; orient records no material.
 
 In draft, call `record` with `op: "draft"` once per `field`: `problem`, `users`,
 `goals`, `constraints`, `exclusions`, `assumptions` and `candidateChecks`, with
 its `text`, or with `gap: true` where information is missing. Keep draft
 material distinct from decisions. Present the draft for the user's agreement
-or correction, then use `record` with `op: "advance"` to `clarify`.
+or correction, then use `record` with `op: "advance"` and `destination: "clarify"`.
 
 ## Clarify
 
 Turn gaps and uncertain material into clarify items. Investigate what evidence can establish instead
 of asking the user. For a decision that evidence cannot settle, ask one
 question at a time in dependency order, with a recommendation and its
-consequence. Use `record` with `op: "question"` with dependency IDs; record the answer with
-`record` with `op: "answer"`, preserving the user's wording. Settle only after agreement:
+consequence. Use `record` with `op: "question"`, question `text` and dependency IDs in
+`dependsOn`; record the answer with `record` with `op: "answer"`, question `id` and
+`answer`, preserving the user's wording. Settle only after agreement:
 pass `settle: true` with `quotedWording` when the answer is the user's own
 agreement, otherwise call `record` with `op: "agree"` with the question `id` once the user accepts.
 Leave unanswered questions open. If a later answer conflicts with an agreed
-decision, show the conflict and use `record` with `op: "revisit"` before changing it; record the
+decision, show the conflict and use `record` with `op: "revisit"`, an earlier `destination`
+and the affected `decisionIds` before changing it; record the
 new answer with `record` with `op: "answer"`, or with `record` with `op: "question"` using the
 decision's question text. Include the new `answer` and `revisitDecision` set to
 the decision's ID in the same call. Do not silently replace it.
 
 ## Specify and design
 
-After consequential decisions are resolved, use `record` with `op: "advance"` to `specify`. Use
-`record` with `op: "requirement"` for obligations, with observable checks for critical
+After consequential decisions are resolved, use `record` with `op: "advance"` and `destination: "specify"`. Use
+`record` with `op: "requirement"` and `text` for obligations, with observable `check` for critical
 requirements. Use EARS-style wording where useful and Given/When/Then examples
-for important behavior, edges and failures. Use `record` with `op: "unknown"` to name each
+for important behavior, edges and failures. Use `record` with `op: "unknown"`, `text` and `impact` to name each
 remaining unknown and its impact.
 
-Use `record` with `op: "advance"` to `design`, then `record` with `op: "design"` to capture boundaries,
-ownership, constraints, rationale and measurable quality scenarios. When a
+Use `record` with `op: "advance"` and `destination: "design"`, then `record` with `op: "design"` to capture
+`boundaries`, `ownership`, `constraints`, `rationale` and measurable `qualityScenarios` together. When a
 later answer changes an earlier output, use `record` with `op: "revisit"` to return to the affected
-phase and identify the settled decision IDs. Update the affected material and
+phase with `destination` and identify the settled `decisionIds`. Update the affected material and
 rework downstream records before advancing again: use each record's own update
-operation where available, or `record` with `op: "rework"` for eligible questions, decisions and
-concerns. Never discard an agreed decision silently.
+operation where available, or `record` with `op: "rework"`, `collection`, `id` and `text` for eligible
+questions, decisions and concerns. Never discard an agreed decision silently.
 
 ## Concerns and challenge
 
@@ -90,7 +93,7 @@ Show the user each concern judged not applicable with a one-line reason and
 allow reinstatement via `record` with `op: "concern"` and `reinstate: true`; resolve a
 reinstated concern.
 
-Use `record` with `op: "advance"` to `challenge`. Examine contradictions, hidden assumptions,
+Use `record` with `op: "advance"` and `destination: "challenge"`. Examine contradictions, hidden assumptions,
 testability and scope. Review requirements and design using CAFE(S): are they
 clear, actionable, faithful, efficient and secure? Check that the intended
 reader can understand and act, that outputs reflect settled decisions, and
